@@ -14,6 +14,11 @@ ENV/
 .coverage
 htmlcov/
 
+# Local SQLite runtime database (auto-seeded on startup)
+data/*.db
+data/*.db-journal
+data/*.db-wal
+
 # Environment Variables & Keys
 .env
 *.local

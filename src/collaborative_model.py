@@ -1,35 +1,40 @@
-"""Collaborative Filtering Engine using Matrix Factorization (TruncatedSVD) with Cold-Start Handling."""
+"""Collaborative Filtering Engine (TruncatedSVD + Empirical Bayesian Priors)
+and Music Active Learning Taste Model (Rocchio Audio-Genre Centroid).
+"""
 import numpy as np
 import pandas as pd
 from sklearn.decomposition import TruncatedSVD
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List
+
 
 class CollaborativeFilteringModel:
-    """Matrix Factorization model using TruncatedSVD on User-Item rating matrices."""
+    """Mean-centered Matrix Factorization model using TruncatedSVD on User-Item rating matrices."""
 
-    def __init__(self, n_factors: int = 10, random_state: int = 42):
+    def __init__(self, n_factors: int = 12, random_state: int = 42):
         self.n_factors = n_factors
         self.random_state = random_state
         self.svd = TruncatedSVD(n_components=n_factors, random_state=random_state)
-        self.user_item_matrix = None
-        self.user_ids = []
-        self.movie_ids = []
-        self.user_id_to_idx = {}
-        self.movie_id_to_idx = {}
-        self.idx_to_movie_id = {}
+        self.user_ids: List[int] = []
+        self.movie_ids: List[int] = []
+        self.user_id_to_idx: Dict[int, int] = {}
+        self.movie_id_to_idx: Dict[int, int] = {}
+        self.idx_to_movie_id: Dict[int, int] = {}
+        self.user_means: Dict[int, float] = {}
+        self.item_biases: Dict[int, float] = {}
         self.U = None
         self.Vt = None
-        self.global_mean = 3.5
-        self.movie_stats = {}  # movieId -> {mean_rating, count, bayesian_score}
+        self.global_mean = 3.7
+        self.movie_stats: Dict[int, Dict[str, float]] = {}
         self.is_fitted = False
 
-    def fit(self, df_ratings: pd.DataFrame, df_movies: pd.DataFrame):
-        """Fits the TruncatedSVD model on the rating matrix and computes Bayesian cold-start priors."""
+    def fit(self, df_ratings: pd.DataFrame, df_movies: pd.DataFrame) -> "CollaborativeFilteringModel":
+        """Fits mean-centered TruncatedSVD on the rating matrix and computes Bayesian cold-start priors."""
         self.global_mean = float(df_ratings["rating"].mean())
-        
-        # Calculate Bayesian weighted scores for cold start
-        # WR = (v / (v + m)) * R + (m / (v + m)) * C
-        m_threshold = 10  # minimum vote count prior
+        self.movie_stats = {}
+        self.item_biases = {}
+
+        # Empirical Bayesian prior: WR = (v / (v + m)) * R + (m / (v + m)) * C
+        m_threshold = 12.0
         grouped = df_ratings.groupby("movieId")["rating"].agg(["mean", "count"]).reset_index()
         for _, row in grouped.iterrows():
             m_id = int(row["movieId"])
@@ -39,108 +44,186 @@ class CollaborativeFilteringModel:
             self.movie_stats[m_id] = {
                 "mean_rating": r_mean,
                 "count": r_count,
-                "bayesian_score": bayesian
+                "bayesian_score": bayesian,
             }
+            self.item_biases[m_id] = bayesian - self.global_mean
 
-        # Also populate any movie in df_movies that has no ratings yet
+        # Ensure every catalog movie has a prior even with 0 ratings
         for _, m_row in df_movies.iterrows():
             m_id = int(m_row["movie_id"])
             if m_id not in self.movie_stats:
-                # Use vote_average if available scaled to 5-star
-                vote_avg_5 = float(m_row.get("vote_average", 7.0)) / 2.0
+                vote_avg_5 = float(m_row.get("vote_average", 7.5)) / 2.0
+                bayesian = (5.0 / (5.0 + m_threshold)) * vote_avg_5 + (m_threshold / (5.0 + m_threshold)) * self.global_mean
                 self.movie_stats[m_id] = {
                     "mean_rating": vote_avg_5,
-                    "count": 5,
-                    "bayesian_score": (5 / (5 + m_threshold)) * vote_avg_5 + (m_threshold / (5 + m_threshold)) * self.global_mean
+                    "count": 5.0,
+                    "bayesian_score": bayesian,
                 }
+                self.item_biases[m_id] = bayesian - self.global_mean
 
         # Pivot to User-Item Matrix
-        pivot = df_ratings.pivot(index="userId", columns="movieId", values="rating")
-        self.user_ids = list(pivot.index)
-        self.movie_ids = list(pivot.columns)
+        pivot = df_ratings.pivot_table(index="userId", columns="movieId", values="rating", aggfunc="mean")
+        self.user_ids = [int(u) for u in pivot.index]
+        self.movie_ids = [int(m) for m in pivot.columns]
         self.user_id_to_idx = {uid: i for i, uid in enumerate(self.user_ids)}
         self.movie_id_to_idx = {mid: i for i, mid in enumerate(self.movie_ids)}
         self.idx_to_movie_id = {i: mid for mid, i in self.movie_id_to_idx.items()}
 
-        # Mean-center impute missing values for SVD stability
-        matrix_imputed = pivot.fillna(self.global_mean).values
+        # Subtract per-user mean before filling missing entries with 0 (true mean-centered SVD)
+        user_mean_series = pivot.mean(axis=1)
+        self.user_means = {int(uid): float(val) for uid, val in user_mean_series.items()}
+        centered = pivot.sub(user_mean_series, axis=0).fillna(0.0).values
 
-        # Adjust factor components if smaller than matrix dimensions
-        actual_factors = min(self.n_factors, min(matrix_imputed.shape) - 1)
+        actual_factors = max(2, min(self.n_factors, min(centered.shape) - 1))
         self.svd = TruncatedSVD(n_components=actual_factors, random_state=self.random_state)
-        
-        # Decompose R ~ U * Sigma * Vt
-        user_factors = self.svd.fit_transform(matrix_imputed)
-        self.U = user_factors
+
+        self.U = self.svd.fit_transform(centered)
         self.Vt = self.svd.components_
         self.is_fitted = True
         return self
 
     def predict_user_movie(self, user_id: int, movie_id: int) -> float:
-        """Predicts rating for a given user and movie."""
+        """Predicts rating in [1.0, 5.0] for an existing user and movie."""
         if not self.is_fitted:
             return self.global_mean
 
         if user_id in self.user_id_to_idx and movie_id in self.movie_id_to_idx:
             u_idx = self.user_id_to_idx[user_id]
             m_idx = self.movie_id_to_idx[movie_id]
-            # Dot product of user factor and item factor
-            pred = np.dot(self.U[u_idx], self.Vt[:, m_idx])
+            u_mean = self.user_means.get(user_id, self.global_mean)
+            pred = u_mean + float(np.dot(self.U[u_idx], self.Vt[:, m_idx]))
             return float(np.clip(pred, 1.0, 5.0))
-        
-        # Cold start fallback to Bayesian weighted prior
+
         if movie_id in self.movie_stats:
             return float(self.movie_stats[movie_id]["bayesian_score"])
         return self.global_mean
 
     def predict_session_user(self, session_ratings: Dict[int, float], movie_ids: List[int]) -> Dict[int, float]:
-        """
-        Active learning & Session personalizer:
-        Projects in-session user ratings into latent space to generate predicted ratings for all candidate movies.
-        If session_ratings is empty (cold start), returns Bayesian popularity priors.
+        """Projects in-session or persona ratings into latent SVD space for instant personalization.
+
+        If `session_ratings` is empty (cold start), falls back cleanly to Empirical Bayesian Priors.
         """
         if not self.is_fitted:
             return {mid: self.global_mean for mid in movie_ids}
 
         if not session_ratings:
-            # Cold-start: return normalized Bayesian priors
-            scores = {}
-            for mid in movie_ids:
-                if mid in self.movie_stats:
-                    scores[mid] = self.movie_stats[mid]["bayesian_score"]
-                else:
-                    scores[mid] = self.global_mean
-            return scores
+            return {
+                mid: round(float(self.movie_stats.get(mid, {}).get("bayesian_score", self.global_mean)), 2)
+                for mid in movie_ids
+            }
 
-        # Construct sparse session user vector in the training movie space
-        session_vec = np.full(len(self.movie_ids), self.global_mean)
-        has_overlap = False
+        # Build zero-centered sparse interaction residual vector
+        valid_ratings = [float(r) for mid, r in session_ratings.items() if mid in self.movie_id_to_idx]
+        if not valid_ratings:
+            return {
+                mid: round(float(self.movie_stats.get(mid, {}).get("bayesian_score", self.global_mean)), 2)
+                for mid in movie_ids
+            }
+
+        # Anchor baseline to global mean blended with user's rating tendency
+        session_baseline = 0.55 * self.global_mean + 0.45 * float(np.mean(valid_ratings))
+        residual_vec = np.zeros(len(self.movie_ids), dtype=float)
         for mid, r in session_ratings.items():
             if mid in self.movie_id_to_idx:
-                session_vec[self.movie_id_to_idx[mid]] = r
-                has_overlap = True
+                residual_vec[self.movie_id_to_idx[mid]] = float(r) - self.global_mean
 
-        if not has_overlap:
-            return {mid: self.movie_stats.get(mid, {}).get("bayesian_score", self.global_mean) for mid in movie_ids}
+        # Fold-in projection: u_latent = residual * V^T, reconstructed = u_latent * V
+        u_latent = np.dot(residual_vec, self.Vt.T)
+        reconstructed_residuals = np.dot(u_latent, self.Vt)
 
-        # Project session vector into latent factor space
-        # Center around global mean for latent offset
-        centered_vec = session_vec - self.global_mean
-        u_latent = np.dot(centered_vec, self.Vt.T)
-        reconstructed_offset = np.dot(u_latent, self.Vt)
-        reconstructed = self.global_mean + reconstructed_offset
-        
-        scores = {}
+        # Amplify sparse fold-in signal proportionally to feedback count (capped cleanly)
+        signal_gain = min(2.2, 1.0 + 1.2 / max(1.0, np.sqrt(len(valid_ratings))))
+
+        scores: Dict[int, float] = {}
         for mid in movie_ids:
             if mid in session_ratings:
-                # Explicit in-session feedback takes precedence
-                scores[mid] = float(session_ratings[mid])
+                scores[mid] = round(float(np.clip(session_ratings[mid], 1.0, 5.0)), 2)
             elif mid in self.movie_id_to_idx:
                 idx = self.movie_id_to_idx[mid]
-                # Blend reconstructed latent score with Bayesian prior
-                rec_val = float(np.clip(reconstructed[idx], 1.0, 5.0))
-                prior = self.movie_stats.get(mid, {}).get("bayesian_score", self.global_mean)
-                scores[mid] = round(0.70 * rec_val + 0.30 * prior, 2)
+                prior = float(self.movie_stats.get(mid, {}).get("bayesian_score", self.global_mean))
+                svd_pred = session_baseline + signal_gain * float(reconstructed_residuals[idx])
+                blended = 0.72 * svd_pred + 0.28 * prior
+                scores[mid] = round(float(np.clip(blended, 1.0, 5.0)), 2)
             else:
-                scores[mid] = self.movie_stats.get(mid, {}).get("bayesian_score", self.global_mean)
+                scores[mid] = round(float(self.movie_stats.get(mid, {}).get("bayesian_score", self.global_mean)), 2)
+
+        return scores
+
+
+class MusicTasteModel:
+    """Rocchio-style Active Learning Personalizer for Spotify music tracks.
+
+    Learns a per-profile preference vector from liked (+1) and disliked (-1) tracks in
+    normalized audio feature space (valence, energy, tempo, danceability, acousticness)
+    plus genre affinities, dynamically re-scoring all candidate tracks in real time.
+    """
+
+    AUDIO_COLS = ["valence", "energy", "danceability", "acousticness"]
+
+    def __init__(self, df_tracks: pd.DataFrame):
+        self.track_features: Dict[str, np.ndarray] = {}
+        self.track_genres: Dict[str, str] = {}
+        self.track_artists: Dict[str, str] = {}
+
+        for _, row in df_tracks.iterrows():
+            tid = str(row["track_id"])
+            norm_tempo = float((np.clip(float(row.get("tempo", 110.0)), 60.0, 180.0) - 60.0) / 120.0)
+            vec = np.array(
+                [
+                    float(row["valence"]),
+                    float(row["energy"]),
+                    float(row.get("danceability", 0.5)),
+                    float(row.get("acousticness", 0.3)),
+                    norm_tempo,
+                ],
+                dtype=float,
+            )
+            self.track_features[tid] = vec
+            self.track_genres[tid] = str(row.get("track_genre", "")).lower()
+            self.track_artists[tid] = str(row.get("artists", "")).lower()
+
+    def predict_taste_scores(self, track_feedback: Dict[str, int], track_ids: List[str]) -> Dict[str, float]:
+        """Returns personalized taste affinity scores in [0.0, 1.0] for each track."""
+        if not track_feedback:
+            return {tid: 0.50 for tid in track_ids}
+
+        liked_vecs = [self.track_features[tid] for tid, s in track_feedback.items() if s > 0 and tid in self.track_features]
+        disliked_vecs = [self.track_features[tid] for tid, s in track_feedback.items() if s < 0 and tid in self.track_features]
+        liked_genres = {self.track_genres[tid] for tid, s in track_feedback.items() if s > 0 and tid in self.track_genres}
+        disliked_genres = {self.track_genres[tid] for tid, s in track_feedback.items() if s < 0 and tid in self.track_genres}
+
+        pos_centroid = np.mean(liked_vecs, axis=0) if liked_vecs else None
+        neg_centroid = np.mean(disliked_vecs, axis=0) if disliked_vecs else None
+
+        scores: Dict[str, float] = {}
+        for tid in track_ids:
+            explicit = track_feedback.get(tid)
+            if explicit == 1:
+                scores[tid] = 0.96
+                continue
+            if explicit == -1:
+                scores[tid] = 0.08
+                continue
+
+            vec = self.track_features.get(tid)
+            if vec is None:
+                scores[tid] = 0.50
+                continue
+
+            score = 0.50
+            if pos_centroid is not None:
+                dist_pos = float(np.linalg.norm(vec - pos_centroid) / np.sqrt(len(vec)))
+                score += 0.38 * (1.0 - dist_pos) - 0.12
+            if neg_centroid is not None:
+                dist_neg = float(np.linalg.norm(vec - neg_centroid) / np.sqrt(len(vec)))
+                score -= 0.30 * max(0.0, 1.0 - dist_neg)
+
+            genre = self.track_genres.get(tid, "")
+            if genre in liked_genres:
+                score += 0.14
+            if genre in disliked_genres and genre not in liked_genres:
+                score -= 0.16
+
+            scores[tid] = round(float(np.clip(score, 0.05, 0.98)), 3)
+
         return scores

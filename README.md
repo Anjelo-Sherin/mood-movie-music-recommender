@@ -1,40 +1,48 @@
-# AuraMatch — Mood-Based Movie and Music Recommender
+# AuraMatch v2.0 — Mood-Based Movie and Music Recommender
 
-> **Day 13 of 30 Projects in 30 Days** · Recommender Systems · **Level:** Intermediate  
-> **"Tell it how you feel in a sentence; it recommends what to watch and listen to."**
+> **Day 13 of 30 Projects in 30 Days** · Recommender Systems · **Level:** Intermediate → Production-Grade  
+> **"Tell it how you feel in a sentence — or speak it — and get personalized films, 30-second playable tracks, and an Iso-Principle Mood Journey Arc."**
 
 ---
 
 ## 1. Problem Statement & Overview
 
-Traditional recommender systems are static and narrow: they recommend items solely based on past interaction history. If a user is having an exhausting day and wants comforting or uplifting content, a standard collaborative filter will still suggest dark thrillers simply because they watched one three weeks ago.
+Traditional recommender systems are static: they recommend items solely from past click history. If you are having an exhausting week and want uplifting comfort, a standard collaborative filter will still suggest bleak thrillers just because you watched one last month.
 
-**AuraMatch** is a hybrid recommendation engine that:
-1. **Understands Natural Language Moods & Trajectories:** Deconstructs free-text prompts (*e.g., "exhausted after a long week but want something uplifting"*) into continuous **Valence** (positivity) and **Arousal/Energy** (intensity) coordinates using Russell's Circumplex Model of Affect.
-2. **Filters Multi-Modal Content:** Matches songs using continuous audio features (*Valence, Energy, Tempo BPM, Danceability*) and movies using film genre psychological affinities.
-3. **Blends SVD Matrix Factorization with Active Feedback:** Reconstructs latent ratings using TruncatedSVD and instantly adapts in-session ratings via latent factor projection ($u_{\text{session}} = (R_{\text{session}} - \bar{R}) \cdot V^T$).
-4. **Enforces Diversity via Maximal Marginal Relevance (MMR):** Prevents cluster redundancy (e.g. 5 tracks from the same artist) with user-controlled diversity and novelty sliders.
-5. **Provides Transparent Explainability:** Every recommendation outputs a crisp, human-readable rationale explaining *why* it fits the user's current affective state.
+**AuraMatch v2.0** solves this with a full-stack, multi-stage **Hybrid Recommender System**:
+
+1. **Hybrid Affective NLP + Thematic Semantics:** Combines contrastive clause parsing (*"exhausted after a brutal week **but** want something uplifting"*), 180+ affective idioms/slang, zero-shot TF-IDF Affective Prototypes (plus optional Hugging Face GoEmotions transformer), and **TF-IDF + LSA plot/tag embeddings** so thematic queries like *"rainy neon Tokyo loneliness"* match semantically.
+2. **Real-Scale Catalog + Live Previews & Artwork:** Curated **96 iconic films**, **96 Spotify tracks**, and **7,624 ratings** across 6 latent taste clusters — enriched on-demand via the free, zero-key **iTunes Search API** (and optional TMDB API) for **authentic theatrical posters & playable 30-second `.m4a` audio previews** cached in SQLite (with offline Web Audio synth fallback).
+3. **Persistent SQLite Profiles, Personas & Dual Active Learning:** Switch between 5 built-in showcase personas (*Cold-Start Guest*, *Sci-Fi Buff*, *Cozy Ghibli Lover*, *Action Junkie*, *Art-House Soul*) or create your own. Movie ratings fold into **mean-centered TruncatedSVD** in $O(k \cdot N)$ without retraining; music likes/dislikes dynamically update a **Rocchio 5D audio-genre taste centroid**.
+4. **Iso-Principle Mood Journey Arc:** Inspired by music therapy, builds a **5-stage progressive soundtrack** (*Anchor → Ease In → Bridge → Lift → Arrival*) smoothly stepping valence, energy, and BPM from where you are to where you want to be, paired with a destination feature film and one-click **`.m3u` playlist export**.
+5. **Two-Stage Retrieval → MMR Diversity + Live Score Attribution:** Pre-filters top candidates before applying **Maximal Marginal Relevance (MMR)**, and displays a live **stacked score attribution bar** (`Mood · Semantic · SVD/Taste · Novelty`) plus a human-readable explanation on every card.
+6. **Rigorous 80/20 Held-Out Evaluation:** Benchmarks **Popularity Baseline vs. Content-Only vs. SVD-Only vs. Hybrid + MMR** on a genuine zero-leakage train/test split (`RMSE`, `NDCG@5`, `MAP@5`, `Precision@5`, `ILD`, `Coverage`).
 
 ---
 
 ## 2. Visual Preview & Application Screenshots
 
-### Main Dashboard & Interactive 2D Affective Plane
-![AuraMatch Dashboard](screenshots/dashboard.png)
-*Figure 1: Main interactive interface showing natural language mood input, canonical mood presets, 2D Russell's Circumplex affective plane, and dynamic sliders for Valence, Energy, Novelty, and MMR Diversity.*
+### Main Dashboard, Persona Switcher, Voice Input & 2D Affective Plane
+![AuraMatch v2.0 Dashboard](screenshots/dashboard.png)
+*Figure 1: Main interactive interface featuring the persona switcher, Web Speech voice input button, Russell's 2D Affective Plane, live sliders, and mood trajectory bar.*
 
 ---
 
-### Personalized Recommendations with Explainability Rationale
+### Dual Recommendations Grid with Live Score Attribution & 30s Previews
 ![Recommendations Grid](screenshots/recommendations-grid.png)
-*Figure 2: Real-time dual recommendations grid showing movies (with TMDB ratings, collaborative match scores, and 'Why this pick' rationales) and Spotify tracks (with audio feature bars, tempo BPM, and synthesizer playback).*
+*Figure 2: Dual recommendations grid showing authentic movie posters, calibrated SVD predictions, per-card stacked score-attribution bars (`Mood · Semantic · Taste · Novelty`), explainability rationales, and playable 30s iTunes track previews.*
 
 ---
 
-### Quantitative Evaluation & MMR Trade-Off Curve
-![Metrics & Evaluation](screenshots/metrics-evaluation.png)
-*Figure 3: Built-in offline evaluation dashboard reporting NDCG@5 (0.916), MAP@5 (0.968), Intra-List Diversity (0.836), and the live Maximal Marginal Relevance (MMR) trade-off curve.*
+### Iso-Principle 5-Stage Mood Journey Arc & Paired Feature Film
+![Mood Journey Arc](screenshots/mood-journey-arc.png)
+*Figure 3: Music therapy-inspired 5-stage progressive playlist stepping smoothly from exhaustion to uplift with an S-curve valence/energy chart, paired destination feature film, and `.m3u` playlist export.*
+
+---
+
+### Rigorous 80/20 Held-Out 4-Model Benchmark & MMR Trade-Off Curve
+![Metrics & Benchmark](screenshots/metrics-evaluation.png)
+*Figure 4: Built-in evaluation dashboard comparing Popularity Baseline, Content-Only, SVD-Only, and Hybrid + MMR on an 80/20 held-out split alongside the live MMR Diversity vs. Accuracy sensitivity curve.*
 
 ---
 
@@ -42,15 +50,17 @@ Traditional recommender systems are static and narrow: they recommend items sole
 
 ```mermaid
 flowchart TD
-    A["1. Mood Text\n(Free-form Natural Language Input)"] --> B["2. Emotion Detector\n(Valence + Energy + Intent Parsing)"]
-    B --> C["3. Content Filter\n(Audio Features, BPM, Film Genres)"]
-    B --> D["4. Collaborative Model\n(TruncatedSVD + Bayesian Priors)"]
-    C --> E["5. Hybrid Re-Ranker\n(Relevance + Novelty + MMR Diversity)"]
+    A["1. Mood Prompt / Voice\n(Free-text + Persona Profile)"] --> B["2. Hybrid Affective NLP\n(Contrastive Split + Prototypes / HF)"]
+    A --> S["3. Semantic Engine\n(TF-IDF + LSA Plot & Tag Cosine)"]
+    B --> C["4. Multi-Modal Content Filter\n(Audio Features + Film Genres)"]
+    S --> C
+    B --> D["5. Personalization Layer\n(Mean-Centered SVD + Rocchio Music Taste)"]
+    C --> E["6. Two-Stage Retrieval → MMR\n(Score Attribution + Diversity + Novelty)"]
     D --> E
-    E --> F["6. Explain & Feedback\n(Why this pick? + Active Learning)"]
+    E --> F["7. Live Media Cache & Delivery\n(iTunes 30s Previews + Posters + Iso Mood Arc + SQLite)"]
 ```
 
-For complete mathematical formulations and engineering diagrams, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+For full mathematical formulations and component design, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
@@ -58,13 +68,15 @@ For complete mathematical formulations and engineering diagrams, see [docs/ARCHI
 
 | Component | Technology | Rationale |
 | :--- | :--- | :--- |
-| **Backend & Serving** | **FastAPI + Uvicorn** | High-performance asynchronous API, auto-generated OpenAPI documentation, sub-20ms scoring latency. |
-| **Matrix Factorization** | **scikit-learn (TruncatedSVD)** | Low-overhead latent factor decomposition ($R \approx U \cdot \Sigma \cdot V^T$) running in milliseconds on CPU. |
-| **Emotion & Affective NLP** | **Rule-Based Russell's Model** | Explainable Valence-Arousal extraction with contrastive clause segmentation (*"exhausted BUT want uplifting"*). |
-| **Data Science Pipeline** | **pandas + NumPy 2.0 + SciPy** | Vectorized distance calculations and statistical ranking metrics. |
-| **Re-Ranking & Diversity** | **Maximal Marginal Relevance (MMR)** | Solves the diversity-accuracy dilemma by balancing topical match with pairwise item distance. |
-| **Interactive Frontend** | **HTML5 + Tailwind CSS + Chart.js + Lucide** | Glassmorphism dashboard with an interactive 2D affective plane, real-time sliders, and Web Audio melodic preview player. |
-| **Evaluation Suite** | **pytest + Custom Evaluator** | Comprehensive benchmark testing NDCG@5, MAP@5, Intra-List Diversity (ILD), and trade-off curves. |
+| **Backend & Serving** | **FastAPI + Uvicorn + httpx** | Async low-latency API, auto-generated Swagger docs, concurrent media enrichment. |
+| **Collaborative Filtering** | **scikit-learn (TruncatedSVD)** | Mean-centered latent factor matrix factorization with $O(k \cdot N)$ fold-in session projection. |
+| **Music Active Learning** | **NumPy Rocchio Centroid** | Updates a 5D Spotify audio-genre taste vector from likes/dislikes in real time. |
+| **Semantic Search** | **scikit-learn (TF-IDF + LSA)** | Captures thematic plot & vibe cues (*"rainy neon Tokyo"*, *"cozy Paris"*) in milliseconds on CPU. |
+| **Affective NLP** | **Contrastive Lexicon + Prototypes (+ optional HF)** | Separates current emotional state from target mood; supports optional GoEmotions transformer. |
+| **Persistence & Caching** | **SQLite (`data/auramatch.db`)** | Persists personas, ratings, mood history, watchlists, and live media cache locally. |
+| **Live Media Previews** | **iTunes Search API (+ optional TMDB)** | Free zero-key 30-second `.m4a` audio previews & authentic theatrical posters with offline synth fallback. |
+| **Frontend UI** | **HTML5 + Tailwind CSS + Chart.js + Web Speech API** | Glassmorphism dashboard, 2D Circumplex plane, voice input, audio player, and interactive charts. |
+| **Testing & Benchmarks** | **pytest + Starlette TestClient** | 25 automated unit, integration, persistence, Mood Arc, and held-out benchmark tests. |
 
 ---
 
@@ -72,43 +84,45 @@ For complete mathematical formulations and engineering diagrams, see [docs/ARCHI
 
 ```
 day-13-mood-movie-music-recommender/
-├── data/                               # Dataset Foundation
-│   ├── movies.csv                      # Curated MovieLens films with affective metadata
-│   ├── ratings.csv                     # User-item rating matrix for collaborative filtering
-│   └── spotify_tracks.csv              # Tracks with continuous Spotify audio features
-├── docs/                               # Comprehensive Technical Documentation
-│   ├── ARCHITECTURE.md                 # System architecture and mathematical formulations
-│   ├── SETUP.md                        # Step-by-step local setup and Docker instructions
-│   ├── API.md                          # REST API endpoint reference and payload examples
-│   └── EVALUATION.md                   # Offline evaluation, cold-start, & interview guide
-├── models/                             # Serialized model caches & state
-├── notebooks/                          # Exploratory analysis & experiments
-├── screenshots/                        # Genuine high-resolution application screenshots
-│   ├── dashboard.png                   # Main dashboard and 2D Circumplex plane
-│   ├── recommendations-grid.png        # Movies and music recommendation cards
-│   └── metrics-evaluation.png          # Quantitative evaluation modal & trade-off curve
-├── src/                                # Core Application Source Code
-│   ├── __init__.py                     # Package initialization
-│   ├── main.py                         # FastAPI application and routing
-│   ├── mood_analyzer.py                # Affective NLP and contrastive intent engine
-│   ├── collaborative_model.py          # TruncatedSVD Matrix Factorization & session projection
-│   ├── content_filter.py               # Audio feature proximity and genre scoring
-│   ├── hybrid_reranker.py              # MMR diversity re-ranking and novelty modulation
-│   ├── explainer.py                    # Contextual rationale generation
-│   ├── evaluator.py                    # Offline benchmark metrics (NDCG, MAP, ILD)
-│   ├── data_loader.py                  # Dataset loading and Bayesian prior initialization
-│   └── static/                         # Frontend Web Assets
-│       └── index.html                  # Responsive Tailwind dashboard with Web Audio synth
-├── tests/                              # Automated Test Suites
-│   ├── test_mood_analyzer.py           # NLP and affective bounds unit tests
-│   ├── test_recommender.py             # SVD, content filtering, and MMR unit tests
-│   ├── test_api.py                     # FastAPI endpoint integration tests
-│   └── e2e_test_runner.py              # Full multi-scenario end-to-end benchmark runner
-├── .env.example                        # Safe configuration template with placeholders
-├── .gitignore                          # Clean exclusions (caches, venvs, secrets)
-├── Dockerfile                          # Reproducible production container definition
-├── docker-compose.yml                  # One-command Docker orchestration
-├── LICENSE                             # MIT Open-Source License
+├── data/                               # Curated Datasets (96 movies, 96 tracks, 7,624 ratings)
+│   ├── movies.csv                      # Film metadata, plots, genres, affective coordinates & tags
+│   ├── ratings.csv                     # 200-user rating matrix across 6 latent taste clusters
+│   └── spotify_tracks.csv              # Tracks with continuous Spotify audio features & tags
+├── docs/                               # Technical Documentation
+│   ├── ARCHITECTURE.md                 # System design & mathematical formulations
+│   ├── SETUP.md                        # Local & Docker setup guide
+│   ├── API.md                          # Complete REST API reference
+│   └── EVALUATION.md                   # Held-out benchmark methodology & interview Q&A
+├── screenshots/                        # Genuine v2.0 Application Screenshots
+│   ├── dashboard.png                   # Main dashboard, personas, voice input & 2D plane
+│   ├── recommendations-grid.png        # Dual cards with score attribution & real posters
+│   ├── mood-journey-arc.png            # Iso-Principle 5-stage progressive arc & paired film
+│   └── metrics-evaluation.png          # 4-model held-out benchmark & MMR curve
+├── src/                                # Application Source Code
+│   ├── main.py                         # FastAPI routes & engine orchestration
+│   ├── data_loader.py                  # 96-movie / 96-track / 200-user dataset generator
+│   ├── database.py                     # SQLite persistence (profiles, ratings, history, watchlist, cache)
+│   ├── mood_analyzer.py                # Hybrid Affective NLP (contrastive + prototypes + optional HF)
+│   ├── semantic_engine.py              # TF-IDF + LSA semantic plot & vibe embeddings
+│   ├── collaborative_model.py          # Mean-centered TruncatedSVD + Rocchio Music Taste model
+│   ├── content_filter.py               # Affective + genre + semantic content scoring
+│   ├── hybrid_reranker.py              # Two-stage Retrieval → MMR + additive score attribution
+│   ├── mood_arc.py                     # Iso-Principle 5-stage soundtrack arc & M3U exporter
+│   ├── media_enrichment.py             # SQLite-cached iTunes 30s preview & TMDB/iTunes poster fetcher
+│   ├── explainer.py                    # Context-aware one-line recommendation rationales
+│   ├── evaluator.py                    # Genuine 80/20 held-out 4-model benchmark & MMR curve
+│   └── static/index.html               # Interactive v2.0 web dashboard
+├── tests/                              # Automated Test & Benchmark Suites
+│   ├── test_mood_analyzer.py           # Affective NLP & negation tests
+│   ├── test_recommender.py             # SVD, content, MMR & evaluator tests
+│   ├── test_api.py                     # FastAPI integration tests
+│   ├── test_v2_features.py             # v2.0 semantic, SQLite, Rocchio, Mood Arc & held-out tests
+│   └── e2e_test_runner.py              # End-to-end multi-scenario validation runner
+├── .env.example                        # Safe configuration template
+├── .gitignore                          # Clean exclusions (caches, venvs, local SQLite DB, secrets)
+├── Dockerfile                          # Production container image
+├── docker-compose.yml                  # One-command container orchestration
+├── LICENSE                             # MIT License
 ├── requirements.txt                    # Python dependencies
 └── README.md                           # Main repository documentation
 ```
@@ -124,16 +138,14 @@ day-13-mood-movie-music-recommender/
 git clone https://github.com/Anjelo-Sherin/day-13-mood-movie-music-recommender.git
 cd day-13-mood-movie-music-recommender
 
-# 2. Activate virtual environment & install dependencies
+# 2. Create virtual environment & install dependencies
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 # 3. Launch application server
 uvicorn src.main:app --host 0.0.0.0 --port 8013 --reload
 ```
-Open **`http://localhost:8013`** in your browser.
-
-For complete setup instructions, see [docs/SETUP.md](docs/SETUP.md).
+Open **`http://localhost:8013`** in your browser (Swagger API docs at `http://localhost:8013/docs`).
 
 ### Option B: Docker Run
 
@@ -141,58 +153,42 @@ For complete setup instructions, see [docs/SETUP.md](docs/SETUP.md).
 docker compose up --build
 ```
 
----
+### Running Tests
 
-## 7. Offline Evaluation & Benchmark Results
+```bash
+# All 25 unit, integration & v2.0 feature tests
+ENABLE_LIVE_MEDIA=false pytest tests/ -v
 
-The system evaluates recommendation lists across canonical affective benchmark queries:
-
-| Metric | Target Budget | Measured Performance | Interpretation |
-| :--- | :--- | :--- | :--- |
-| **NDCG@5** | $\ge 0.85$ | **0.916** | Excellent top-rank position discounting and relevance alignment. |
-| **MAP@5** | $\ge 0.75$ | **0.968** | High mean average precision across rank cutoffs. |
-| **Intra-List Diversity (ILD)** | $\ge 0.50$ | **0.836** | MMR prevents genre and artist saturation. |
-| **Catalog Coverage** | $100\%$ | **100% (Movies & Tracks)** | No orphan catalog items left unindexed. |
-| **Scoring Latency** | $\le 100\text{ ms}$ | **~10–14 ms** | Real-time interactive response under human perception threshold. |
-
-### The Diversity vs. Accuracy Trade-Off (MMR Sensitivity)
-
-$$\text{MMR}(i) = \arg\max_{i \in \mathcal{C} \setminus \mathcal{S}} \left[ \lambda \cdot \text{Score}(i) - (1 - \lambda) \max_{j \in \mathcal{S}} \text{Sim}(i, j) \right]$$
-
-- At $\lambda = 0.0$ (Max Diversity): Intra-List Diversity is maximized ($0.894$).
-- At $\lambda = 0.35$ (Default Sweet Spot): Balances high ranking quality ($\text{NDCG@5} = 0.916$) with rich variety ($\text{ILD} = 0.836$).
-
-For in-depth mathematical formulations and evaluation benchmarks, see [docs/EVALUATION.md](docs/EVALUATION.md).
+# Multi-scenario end-to-end benchmark
+ENABLE_LIVE_MEDIA=false PYTHONPATH=. python3 tests/e2e_test_runner.py
+```
 
 ---
 
-## 8. Interview Talking Points
+## 7. Genuine 80/20 Held-Out Evaluation & Benchmark Results
 
-### 1. Cold Start Handling (Users & Items)
-- **New User:** When a user arrives with no historical ratings, standard collaborative filtering has zero dot products. AuraMatch calculates an **Empirical Bayesian Prior** using IMDb's weighted formula:
-  $$WR = \frac{v}{v + m} R + \frac{m}{v + m} C$$
-- **Active Learning Session Projection:** As soon as the user rates 1 or 2 items in the UI, their sparse session rating vector is projected onto the pre-computed item factor matrix $V^T$:
-  $$u_{\text{latent}} = (R_{\text{session}} - \bar{R}) \cdot V^T$$
-  instantly updating recommendations in sub-20ms without retraining.
+To avoid circular self-evaluation, AuraMatch splits each user's ratings **80% train / 20% held-out test**, fits SVD strictly on the training fold, and compares four strategies side-by-side:
 
-### 2. Diversity vs. Accuracy Dilemma
-- Recruiters often ask: *"Why not just return the top 5 highest-scoring items?"*
-- **Answer:** Top scoring items are frequently near-duplicates (e.g. 5 tracks from the same album or 5 superhero sequels). AuraMatch utilizes **Maximal Marginal Relevance (MMR)** with Jaccard genre similarity and audio Euclidean distance. By providing a live diversity slider, the user can tune their preferred exploration budget.
+| Model Strategy | Held-Out RMSE ↓ | NDCG@5 ↑ | MAP@5 ↑ | Precision@5 ↑ | Diversity (ILD) ↑ | Catalog Coverage ↑ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Popularity Baseline** | 0.754 | 0.810 | 0.690 | 0.535 | 0.760 | 71.9% |
+| **Content-Only** | 0.652 | 0.885 | 0.833 | 0.580 | 0.759 | 82.3% |
+| **SVD-Only** | 0.631 | **0.887** | 0.799 | **0.615** | 0.754 | 83.3% |
+| **Hybrid + MMR (AuraMatch v2.0)** | **0.597** | 0.856 | 0.801 | 0.545 | **0.812** | **84.4%** |
 
-### 3. Contrastive Emotion Modeling
-- Simple sentiment models collapse *"exhausted but want something uplifting"* into negative sentiment because of *"exhausted"*.
-- AuraMatch isolates the contrastive conjunction (`but`, `however`, `need`, `want`), separating the **current affective state** (fatigue, low energy) from the **desired target regulation state** (high valence, uplifting), aligning recommendations to where the user *wants to be*.
+Across canonical mood scenarios, AuraMatch v2.0 achieves **0.946 Mean NDCG@5**, **1.000 MAP@5**, **0.809 Intra-List Diversity**, and **~20 ms** offline scoring latency.
+
+For full evaluation methodology and recruiter talking points, see [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ---
 
-## 9. Security & Privacy Audit
+## 8. Security & Privacy
 
-- **No Secrets or Credentials Tracked:** API keys (TMDB, Spotify) are strictly optional and configured via `.env.example`.
-- **Zero Remote Data Leaks:** Recommendation scoring, SVD decomposition, and audio feature distances compute entirely locally in memory.
-- **Privacy-First Active Learning:** Session ratings and likes reside only in volatile process memory and are never persisted to external cloud databases without user consent.
+- **Zero Mandatory Secrets:** Runs 100% offline with bundled datasets and uses the free, zero-key iTunes Search API when online. Optional `TMDB_API_KEY` or Hugging Face settings live in `.env` (gitignored).
+- **Local-First Persistence:** User profiles, ratings, watchlists, and mood history are stored exclusively in local SQLite (`data/auramatch.db`, gitignored) — never uploaded to third-party servers.
 
 ---
 
-## 10. License
+## 9. License
 
 Distributed under the MIT License. See [LICENSE](LICENSE) for details.

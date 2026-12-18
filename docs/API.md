@@ -1,9 +1,7 @@
-# AuraMatch REST API Reference
-
-The AuraMatch service exposes a clean, asynchronous REST API documented via OpenAPI / Swagger.
+# AuraMatch v2.0 REST API Reference
 
 - **Base URL:** `http://localhost:8013`
-- **Interactive Documentation:** `http://localhost:8013/docs`
+- **Interactive Swagger UI:** `http://localhost:8013/docs`
 
 ---
 
@@ -11,147 +9,49 @@ The AuraMatch service exposes a clean, asynchronous REST API documented via Open
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/health` | Health check, catalog counts, and SVD model status. |
-| `GET` | `/api/presets` | List canonical mood scenarios with predefined coordinates. |
-| `POST` | `/api/analyze-mood` | Parses free-text mood into Valence, Energy, and Intent. |
-| `POST` | `/api/recommend` | Main hybrid recommendation endpoint for movies and tracks. |
-| `POST` | `/api/feedback` | Records star ratings, likes, or dislikes for active learning. |
-| `GET` | `/api/session-feedback` | Retrieves current in-session ratings and likes. |
-| `POST` | `/api/clear-feedback` | Resets current user session feedback state. |
-| `GET` | `/api/metrics` | Retrieves offline benchmark scores and MMR trade-off curve. |
+| `GET` | `/api/health` | Health check, catalog sizes, NLP backend, and profile counts. |
+| `GET` | `/api/presets` | Canonical mood & thematic presets. |
+| `GET` | `/api/profiles` | List all persisted user/persona profiles with rating & watchlist counts. |
+| `POST` | `/api/profiles` | Create a new custom taste profile in SQLite. |
+| `POST` | `/api/analyze-mood` | Parse free-text mood into current & target Valence/Energy, emotion, and confidence. |
+| `POST` | `/api/recommend` | Main hybrid recommendation endpoint returning movies, tracks, explanations, and `score_breakdown`. |
+| `POST` | `/api/mood-arc` | Generate a 5-stage Iso-Principle progressive soundtrack + paired feature film + `.m3u` text. |
+| `POST` | `/api/feedback` | Persist per-profile movie star ratings (SVD) or track likes/dislikes (Rocchio). |
+| `GET` | `/api/session-feedback` | Retrieve persisted ratings and likes for a `profile_id`. |
+| `POST` | `/api/clear-feedback` | Clear feedback for a `profile_id`. |
+| `GET` | `/api/mood-history` | Retrieve timestamped mood history for a `profile_id`. |
+| `GET` | `/api/watchlist` | Retrieve saved watchlist movies & tracks for a `profile_id`. |
+| `POST` | `/api/watchlist/toggle` | Add or remove a movie/track from a profile's watchlist. |
+| `GET` | `/api/watchlist/export.m3u` | Download saved music tracks as a standard `.m3u` playlist. |
+| `GET` | `/api/metrics` | Retrieve offline benchmark metrics, 80/20 4-model comparison, and MMR curve. |
 
 ---
 
-## Endpoint Details
+## Key Endpoint Examples
 
-### 1. `POST /api/recommend`
-Generates ranked movie and music recommendations with transparent rationales.
-
-#### Request Body
+### `POST /api/recommend`
 ```json
 {
-  "mood_text": "exhausted after a long week but want something uplifting",
+  "mood_text": "rainy neon Tokyo 3am loneliness",
+  "profile_id": "scifi_buff",
   "valence_override": null,
   "energy_override": null,
   "novelty_weight": 0.20,
   "diversity_weight": 0.35,
-  "top_k": 6
+  "top_k": 6,
+  "enrich_media": true
 }
 ```
 
-#### Response (200 OK)
+Each returned movie and track includes an additive `score_breakdown` summing to `100%`:
 ```json
-{
-  "mood_analysis": {
-    "input_text": "exhausted after a long week but want something uplifting",
-    "valence": 0.88,
-    "energy": 0.75,
-    "dominant_emotion": "Uplift",
-    "intent": "mood_regulation",
-    "trajectory": "From Exhaustion -> Uplift",
-    "explanation": "Detected contrastive mood: currently feeling Exhaustion, with a clear desire to transition toward Uplift (Target Valence: 0.88, Energy: 0.75)."
-  },
-  "recommendations": {
-    "movies": [
-      {
-        "movie_id": 8,
-        "title": "Ferris Bueller's Day Off",
-        "release_year": 1986,
-        "genres": ["Comedy"],
-        "overview": "A high school wise guy is determined to have a day off from school...",
-        "director": "John Hughes",
-        "vote_average": 7.8,
-        "vote_count": 22000,
-        "poster_url": "https://images.unsplash.com/...",
-        "content_score": 0.95,
-        "cf_rating": 3.8,
-        "novelty_score": 0.18,
-        "relevance_score": 0.5766,
-        "explanation": "Guides your transition toward uplift with vibrant comedy energy (90% positivity) and an uplifting resolution."
-      }
-    ],
-    "music": [
-      {
-        "track_id": "track_07",
-        "track_name": "Happy",
-        "artists": "Pharrell Williams",
-        "album_name": "G I R L",
-        "track_genre": "pop",
-        "valence": 0.96,
-        "energy": 0.82,
-        "tempo": 160.0,
-        "danceability": 0.65,
-        "popularity": 83,
-        "explanation": "Picks you up with radiant 96% harmonic valence and an infectious 160 BPM groove."
-      }
-    ]
-  },
-  "meta": {
-    "latency_ms": 12.4,
-    "novelty_weight": 0.2,
-    "diversity_weight": 0.35,
-    "active_ratings_count": 0,
-    "active_track_feedback_count": 0
-  }
+"score_breakdown": {
+  "mood_fit": 38.4,
+  "semantic_match": 21.6,
+  "taste_cf": 32.0,
+  "novelty": 8.0
 }
 ```
 
----
-
-### 2. `POST /api/feedback`
-Records in-session ratings to dynamically personalize subsequent collaborative filtering queries.
-
-#### Request Body (Movie Star Rating)
-```json
-{
-  "item_type": "movie",
-  "item_id": "1",
-  "rating": 5.0
-}
-```
-
-#### Request Body (Track Like)
-```json
-{
-  "item_type": "music",
-  "item_id": "track_01",
-  "action": "like"
-}
-```
-
-#### Response (200 OK)
-```json
-{
-  "status": "success",
-  "message": "Recorded rating 5.0 for movie 1",
-  "active_session_ratings": {
-    "1": 5.0
-  }
-}
-```
-
----
-
-### 3. `GET /api/metrics`
-Returns offline evaluation scores, catalog coverage, and MMR sensitivity curve.
-
-#### Response (200 OK)
-```json
-{
-  "mean_ndcg_at_5": 0.916,
-  "mean_map_at_5": 0.968,
-  "mean_movie_diversity": 0.836,
-  "mean_music_diversity": 0.107,
-  "mean_novelty": 0.342,
-  "catalog_coverage_movies": "32 / 32 (100%)",
-  "catalog_coverage_music": "32 / 32 (100%)",
-  "diversity_vs_accuracy_tradeoff": [
-    { "diversity_weight": 0.0, "ndcg_at_5": 1.0, "intra_list_diversity": 0.708 },
-    { "diversity_weight": 0.2, "ndcg_at_5": 0.927, "intra_list_diversity": 0.893 },
-    { "diversity_weight": 0.4, "ndcg_at_5": 0.916, "intra_list_diversity": 0.908 },
-    { "diversity_weight": 0.6, "ndcg_at_5": 0.893, "intra_list_diversity": 0.880 },
-    { "diversity_weight": 0.8, "ndcg_at_5": 0.860, "intra_list_diversity": 0.894 },
-    { "diversity_weight": 1.0, "ndcg_at_5": 0.860, "intra_list_diversity": 0.894 }
-  ]
-}
-```
+### `POST /api/mood-arc`
+Returns a 5-stage Iso-Principle progressive queue (`tracks`), `start_point`, `end_point`, `paired_movie`, and ready-to-save `m3u_playlist` string.

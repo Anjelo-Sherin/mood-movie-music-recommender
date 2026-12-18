@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AuraMatch — Mood-Based Movie & Music Recommender</title>
+  <title>AuraMatch v2.0 — Mood-Based Movie & Music Recommender</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -12,139 +12,170 @@
     body { font-family: 'Plus Jakarta Sans', sans-serif; }
     .font-heading { font-family: 'Space Grotesk', sans-serif; }
     .glass {
-      background: rgba(17, 24, 39, 0.75);
+      background: rgba(15, 23, 42, 0.78);
       backdrop-filter: blur(16px);
       border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .glass-card {
       background: rgba(30, 41, 59, 0.65);
       backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.07);
     }
     .gradient-glow {
-      background: radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.25) 0%, rgba(15, 23, 42, 0) 70%);
+      background:
+        radial-gradient(circle at 18% 0%, rgba(139, 92, 246, 0.22) 0%, rgba(15, 23, 42, 0) 55%),
+        radial-gradient(circle at 82% 8%, rgba(236, 72, 153, 0.16) 0%, rgba(15, 23, 42, 0) 50%);
     }
     .slider-thumb::-webkit-slider-thumb {
       appearance: none;
-      width: 18px;
-      height: 18px;
+      width: 17px;
+      height: 17px;
       border-radius: 50%;
       background: #8b5cf6;
       cursor: pointer;
       box-shadow: 0 0 10px rgba(139, 92, 246, 0.8);
     }
+    .tab-active {
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.28), rgba(236, 72, 153, 0.22));
+      border-color: rgba(167, 139, 250, 0.55);
+      color: #ffffff;
+    }
+    @keyframes pulse-ring {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7); }
+      50% { box-shadow: 0 0 0 8px rgba(244, 63, 94, 0); }
+    }
+    .mic-recording { animation: pulse-ring 1.2s infinite; }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen gradient-glow selection:bg-purple-500 selection:text-white">
 
   <!-- Top Navigation Bar -->
   <header class="border-b border-slate-800/80 sticky top-0 z-50 glass">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center space-x-3">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center space-x-3 shrink-0">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-violet-600 via-fuchsia-600 to-pink-500 flex items-center justify-center shadow-lg shadow-purple-500/30">
           <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
         </div>
         <div>
           <span class="font-heading font-bold text-xl tracking-tight bg-gradient-to-r from-violet-400 via-pink-300 to-amber-200 bg-clip-text text-transparent">AuraMatch</span>
-          <span class="ml-2 text-xs text-slate-400 border border-slate-700 rounded-full px-2 py-0.5">Day 13</span>
+          <span class="ml-1.5 text-[11px] font-semibold text-emerald-300 bg-emerald-950/70 border border-emerald-700/60 rounded-full px-2 py-0.5">v2.0</span>
         </div>
       </div>
-      <div class="flex items-center space-x-3">
-        <button onclick="openMetricsModal()" class="flex items-center space-x-2 text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition shadow">
-          <i data-lucide="bar-chart-2" class="w-4 h-4 text-violet-400"></i>
-          <span>Metrics & NDCG</span>
+
+      <!-- Persona Switcher -->
+      <div class="flex items-center space-x-2 flex-1 max-w-md justify-center">
+        <div class="flex items-center space-x-2 bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-1.5 w-full max-w-xs">
+          <i data-lucide="users" class="w-4 h-4 text-violet-400 shrink-0"></i>
+          <select id="profile-selector" onchange="handleProfileSwitch()" class="bg-transparent text-xs font-semibold text-slate-100 focus:outline-none w-full cursor-pointer">
+            <option value="guest" class="bg-slate-900">Cold-Start Guest</option>
+          </select>
+        </div>
+        <button onclick="promptCreateProfile()" title="Create custom profile" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
         </button>
-        <button onclick="openInterviewModal()" class="flex items-center space-x-2 text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/40 text-violet-300 transition">
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center space-x-2 shrink-0">
+        <button onclick="openMetricsModal()" class="flex items-center space-x-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition shadow">
+          <i data-lucide="bar-chart-2" class="w-4 h-4 text-violet-400"></i>
+          <span class="hidden sm:inline">Benchmarks</span>
+        </button>
+        <button onclick="openInterviewModal()" class="flex items-center space-x-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/40 text-violet-300 transition">
           <i data-lucide="book-open" class="w-4 h-4"></i>
-          <span>Talking Points</span>
+          <span class="hidden sm:inline">Architecture</span>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-    
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-7">
+
     <!-- Hero / Mood Input Box -->
-    <section class="glass rounded-2xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+    <section class="glass rounded-2xl p-6 sm:p-7 shadow-2xl relative overflow-hidden">
       <div class="absolute -right-24 -top-24 w-80 h-80 bg-violet-600/10 rounded-full blur-3xl pointer-events-none"></div>
       <div class="absolute -left-24 -bottom-24 w-80 h-80 bg-pink-600/10 rounded-full blur-3xl pointer-events-none"></div>
 
-      <div class="max-w-3xl">
-        <h1 class="text-3xl sm:text-4xl font-extrabold font-heading text-white tracking-tight">
-          Tell it how you feel in a sentence.
-        </h1>
-        <p class="mt-2 text-slate-400 text-sm sm:text-base">
-          Our hybrid engine decodes your affective state (Valence & Energy), blends collaborative matrix factorization, and suggests movies and songs with transparent rationales.
-        </p>
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div class="max-w-3xl">
+          <h1 class="text-2xl sm:text-4xl font-extrabold font-heading text-white tracking-tight">
+            Tell it how you feel in a sentence.
+          </h1>
+          <p class="mt-1.5 text-slate-400 text-xs sm:text-sm">
+            Hybrid Affective NLP + TF-IDF/LSA Semantics + TruncatedSVD + Rocchio Music Taste + Iso-Principle Mood Arcs — across 96 films & 96 tracks with real 30s audio previews.
+          </p>
+        </div>
+        <div id="persona-tagline-chip" class="text-[11px] bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-xl text-slate-300 max-w-xs">
+          <span class="text-violet-400 font-semibold">Active Persona:</span> <span id="persona-tagline-text">No prior ratings — Bayesian cold-start priors</span>
+        </div>
       </div>
 
       <!-- Presets Pills -->
-      <div class="mt-5">
-        <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">Try a canonical mood:</div>
+      <div class="mt-4">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Try a canonical mood or thematic vibe:</div>
         <div id="presets-container" class="flex flex-wrap gap-2"></div>
       </div>
 
-      <!-- Main Input Bar -->
-      <div class="mt-6 flex flex-col sm:flex-row gap-3">
-        <div class="relative flex-1">
-          <i data-lucide="message-square" class="absolute left-4 top-3.5 w-5 h-5 text-slate-400"></i>
-          <input 
-            type="text" 
-            id="mood-input" 
-            placeholder="e.g. exhausted after a long week but want something uplifting"
-            value="exhausted after a long week but want something uplifting"
-            class="w-full pl-12 pr-4 py-3 bg-slate-900/90 border border-slate-700/80 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm sm:text-base shadow-inner"
+      <!-- Main Input Bar + Voice Mic -->
+      <div class="mt-5 flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1 flex items-center">
+          <i data-lucide="message-square" class="absolute left-4 w-5 h-5 text-slate-400"></i>
+          <input
+            type="text"
+            id="mood-input"
+            placeholder="e.g. exhausted after a brutal week but want something uplifting"
+            value="exhausted after a brutal week but want something uplifting"
+            class="w-full pl-12 pr-12 py-3 bg-slate-900/90 border border-slate-700/80 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm sm:text-base shadow-inner"
             onkeydown="if(event.key === 'Enter') handleRecommend()"
           />
+          <button
+            id="btn-voice"
+            onclick="toggleVoiceInput()"
+            title="Speak your mood (Web Speech API)"
+            class="absolute right-2.5 p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition">
+            <i data-lucide="mic" class="w-4 h-4"></i>
+          </button>
         </div>
-        <button 
+        <button
           id="btn-recommend"
-          onclick="handleRecommend()" 
+          onclick="handleRecommend()"
           class="flex items-center justify-center space-x-2 px-6 py-3 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:from-violet-500 hover:to-pink-500 text-white font-semibold rounded-xl shadow-lg shadow-violet-600/30 transition transform active:scale-95 text-sm sm:text-base">
           <i data-lucide="wand-2" class="w-5 h-5"></i>
           <span>Recommend</span>
         </button>
       </div>
 
-      <!-- Interactive 2D Circumplex Visualizer & Sliders Accordion -->
-      <div class="mt-6 pt-6 border-t border-slate-800/80 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
+      <!-- Interactive 2D Circumplex Visualizer & Sliders -->
+      <div class="mt-5 pt-5 border-t border-slate-800/80 grid grid-cols-1 lg:grid-cols-12 gap-5">
         <!-- 2D Valence-Arousal Canvas -->
         <div class="lg:col-span-4 bg-slate-900/60 p-4 rounded-xl border border-slate-800 flex flex-col items-center">
           <div class="flex items-center justify-between w-full mb-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center space-x-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center space-x-1.5">
               <i data-lucide="compass" class="w-4 h-4 text-violet-400"></i>
-              <span>Affective Plane (Russell's Model)</span>
+              <span>Russell's Affective Plane</span>
             </span>
-            <span id="canvas-label" class="text-xs font-mono text-violet-300">V: 0.88 | E: 0.75</span>
+            <span id="canvas-label" class="text-[11px] font-mono text-violet-300">V: 0.88 | E: 0.75</span>
           </div>
-          <div class="relative w-full max-w-[260px] aspect-square bg-slate-950 rounded-lg border border-slate-800 flex items-center justify-center overflow-hidden cursor-crosshair shadow-inner" id="affective-box">
-            <!-- Quadrant Labels -->
+          <div class="relative w-full max-w-[230px] aspect-square bg-slate-950 rounded-lg border border-slate-800 flex items-center justify-center overflow-hidden cursor-crosshair shadow-inner" id="affective-box">
             <span class="absolute top-2 left-2 text-[10px] text-red-400/80 font-medium">Tense / Anger</span>
             <span class="absolute top-2 right-2 text-[10px] text-amber-300/80 font-medium">Joy / Hype</span>
             <span class="absolute bottom-2 left-2 text-[10px] text-blue-400/80 font-medium">Melancholy</span>
             <span class="absolute bottom-2 right-2 text-[10px] text-emerald-400/80 font-medium">Calm / Peace</span>
-            <!-- Axis lines -->
             <div class="absolute w-full h-[1px] bg-slate-800"></div>
             <div class="absolute h-full w-[1px] bg-slate-800"></div>
-            <!-- Interactive Dot -->
             <div id="mood-dot" class="absolute w-5 h-5 rounded-full bg-gradient-to-r from-pink-500 to-violet-500 border-2 border-white shadow-lg shadow-violet-500/80 transform -translate-x-1/2 -translate-y-1/2 transition-all duration-75"></div>
           </div>
-          <p class="text-[11px] text-slate-500 mt-2 text-center">Click or drag anywhere in the 2D plane to intuitively steer recommendations.</p>
+          <p class="text-[10px] text-slate-500 mt-2 text-center">Click or drag anywhere in the 2D plane to steer recommendations.</p>
         </div>
 
         <!-- Sliders Controls -->
-        <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <!-- Valence Slider -->
+        <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div class="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
             <div class="flex justify-between items-center mb-1">
-              <label class="text-xs font-bold text-slate-300 flex items-center space-x-1">
-                <span>Target Valence</span>
-                <span class="text-[10px] text-slate-500 font-normal">(Positivity)</span>
-              </label>
+              <label class="text-xs font-bold text-slate-300">Target Valence <span class="text-[10px] text-slate-500 font-normal">(Positivity)</span></label>
               <span id="val-valence" class="text-xs font-mono text-purple-400 font-semibold">0.88</span>
             </div>
-            <input type="range" id="slider-valence" min="0" max="1" step="0.01" value="0.88" 
+            <input type="range" id="slider-valence" min="0" max="1" step="0.01" value="0.88"
               class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none slider-thumb cursor-pointer" oninput="handleSliderChange()">
             <div class="flex justify-between text-[10px] text-slate-500 mt-1">
               <span>Dark / Somber (0.0)</span>
@@ -152,33 +183,25 @@
             </div>
           </div>
 
-          <!-- Energy Slider -->
           <div class="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
             <div class="flex justify-between items-center mb-1">
-              <label class="text-xs font-bold text-slate-300 flex items-center space-x-1">
-                <span>Target Energy</span>
-                <span class="text-[10px] text-slate-500 font-normal">(Arousal / Pacing)</span>
-              </label>
+              <label class="text-xs font-bold text-slate-300">Target Energy <span class="text-[10px] text-slate-500 font-normal">(Arousal / BPM)</span></label>
               <span id="val-energy" class="text-xs font-mono text-purple-400 font-semibold">0.75</span>
             </div>
-            <input type="range" id="slider-energy" min="0" max="1" step="0.01" value="0.75" 
+            <input type="range" id="slider-energy" min="0" max="1" step="0.01" value="0.75"
               class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none slider-thumb cursor-pointer" oninput="handleSliderChange()">
             <div class="flex justify-between text-[10px] text-slate-500 mt-1">
-              <span>Exhausted / Sleepy (0.0)</span>
-              <span>Intense / Electric (1.0)</span>
+              <span>Exhausted / Quiet (0.0)</span>
+              <span>Electric / Kinetic (1.0)</span>
             </div>
           </div>
 
-          <!-- Novelty Slider -->
           <div class="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
             <div class="flex justify-between items-center mb-1">
-              <label class="text-xs font-bold text-slate-300 flex items-center space-x-1">
-                <span>Novelty Bias</span>
-                <span class="text-[10px] text-slate-500 font-normal">(Serendipity)</span>
-              </label>
+              <label class="text-xs font-bold text-slate-300">Novelty Bias <span class="text-[10px] text-slate-500 font-normal">(Serendipity)</span></label>
               <span id="val-novelty" class="text-xs font-mono text-purple-400 font-semibold">0.20</span>
             </div>
-            <input type="range" id="slider-novelty" min="0" max="1" step="0.05" value="0.20" 
+            <input type="range" id="slider-novelty" min="0" max="1" step="0.05" value="0.20"
               class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none slider-thumb cursor-pointer" oninput="handleSliderChange()">
             <div class="flex justify-between text-[10px] text-slate-500 mt-1">
               <span>Popular Staples</span>
@@ -186,16 +209,12 @@
             </div>
           </div>
 
-          <!-- Diversity (MMR) Slider -->
           <div class="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
             <div class="flex justify-between items-center mb-1">
-              <label class="text-xs font-bold text-slate-300 flex items-center space-x-1">
-                <span>MMR Diversity</span>
-                <span class="text-[10px] text-slate-500 font-normal">(Catalog Variety)</span>
-              </label>
+              <label class="text-xs font-bold text-slate-300">MMR Diversity <span class="text-[10px] text-slate-500 font-normal">(Catalog Variety)</span></label>
               <span id="val-diversity" class="text-xs font-mono text-purple-400 font-semibold">0.35</span>
             </div>
-            <input type="range" id="slider-diversity" min="0" max="1" step="0.05" value="0.35" 
+            <input type="range" id="slider-diversity" min="0" max="1" step="0.05" value="0.35"
               class="w-full h-1.5 bg-slate-700 rounded-lg appearance-none slider-thumb cursor-pointer" oninput="handleSliderChange()">
             <div class="flex justify-between text-[10px] text-slate-500 mt-1">
               <span>Strict Relevance</span>
@@ -203,30 +222,61 @@
             </div>
           </div>
         </div>
-
       </div>
 
       <!-- Detected Emotion Status Strip -->
-      <div id="mood-summary-box" class="mt-6 p-4 rounded-xl bg-violet-950/40 border border-violet-800/40 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+      <div id="mood-summary-box" class="mt-5 p-4 rounded-xl bg-violet-950/40 border border-violet-800/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
         <div class="flex items-center space-x-3">
-          <div class="p-2 rounded-lg bg-violet-600/30 text-violet-300">
+          <div class="p-2 rounded-lg bg-violet-600/30 text-violet-300 shrink-0">
             <i data-lucide="activity" class="w-5 h-5"></i>
           </div>
           <div>
-            <div class="font-bold text-white text-sm" id="summary-dominant">Dominant Emotion: Uplift</div>
-            <div class="text-slate-400 text-xs" id="summary-explanation">Detected desire to transition toward Uplift (Valence: 0.88, Energy: 0.75).</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-white text-sm" id="summary-dominant">Dominant Emotion: Uplift</span>
+              <span id="summary-mode-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300">Cold-Start Bayesian</span>
+            </div>
+            <div class="text-slate-400 text-xs mt-0.5" id="summary-explanation">Analyzing mood trajectory...</div>
           </div>
         </div>
-        <div class="flex items-center space-x-4 border-t md:border-t-0 md:border-l border-slate-700 pt-2 md:pt-0 md:pl-4 text-slate-400">
-          <div><span class="font-semibold text-slate-200">Trajectory:</span> <span id="summary-trajectory" class="text-violet-300 font-medium">From Exhaustion -> Uplift</span></div>
-          <div><span class="font-semibold text-slate-200">Latency:</span> <span id="summary-latency" class="text-emerald-400 font-mono">12 ms</span></div>
+        <div class="flex flex-wrap items-center gap-4 border-t lg:border-t-0 lg:border-l border-slate-700 pt-2 lg:pt-0 lg:pl-4 text-slate-400 shrink-0">
+          <div><span class="font-semibold text-slate-200">Trajectory:</span> <span id="summary-trajectory" class="text-violet-300 font-medium">—</span></div>
+          <div><span class="font-semibold text-slate-200">Confidence:</span> <span id="summary-confidence" class="text-sky-300 font-mono">88%</span></div>
+          <div><span class="font-semibold text-slate-200">Latency:</span> <span id="summary-latency" class="text-emerald-400 font-mono">—</span></div>
         </div>
       </div>
     </section>
 
-    <!-- Content Sections: Movies & Music -->
-    <div class="space-y-8">
-      
+    <!-- Primary Workspace Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-2">
+        <button id="tab-btn-discover" onclick="switchTab('discover')" class="tab-active flex items-center space-x-2 px-4 py-2 rounded-xl border border-slate-800 text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="compass" class="w-4 h-4"></i>
+          <span>Discover Picks</span>
+        </button>
+        <button id="tab-btn-arc" onclick="switchTab('arc')" class="flex items-center space-x-2 px-4 py-2 rounded-xl border border-slate-800 bg-slate-900/70 text-slate-300 hover:text-white text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="trending-up" class="w-4 h-4 text-pink-400"></i>
+          <span>Mood Journey Arc</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-pink-500/20 text-pink-300">Iso-Principle</span>
+        </button>
+        <button id="tab-btn-watchlist" onclick="switchTab('watchlist')" class="flex items-center space-x-2 px-4 py-2 rounded-xl border border-slate-800 bg-slate-900/70 text-slate-300 hover:text-white text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="bookmark" class="w-4 h-4 text-emerald-400"></i>
+          <span>Watchlist & History</span>
+          <span id="watchlist-count-pill" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono">0</span>
+        </button>
+      </div>
+
+      <!-- Score Attribution Legend -->
+      <div class="hidden md:flex items-center space-x-3 text-[11px] text-slate-400 bg-slate-900/70 border border-slate-800 px-3 py-1.5 rounded-xl">
+        <span class="font-semibold text-slate-300">Score Bar:</span>
+        <span class="flex items-center space-x-1"><span class="w-2.5 h-2.5 rounded-sm bg-violet-500 inline-block"></span><span>Mood</span></span>
+        <span class="flex items-center space-x-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-400 inline-block"></span><span>Semantic</span></span>
+        <span class="flex items-center space-x-1"><span class="w-2.5 h-2.5 rounded-sm bg-pink-500 inline-block"></span><span>SVD / Taste</span></span>
+        <span class="flex items-center space-x-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block"></span><span>Novelty</span></span>
+      </div>
+    </div>
+
+    <!-- TAB 1: DISCOVER (Movies & Music) -->
+    <div id="tab-discover" class="space-y-8">
       <!-- Movies Section -->
       <section>
         <div class="flex items-center justify-between mb-4">
@@ -236,7 +286,7 @@
             </div>
             <div>
               <h2 class="text-xl font-bold font-heading text-white">Recommended Movies</h2>
-              <p class="text-xs text-slate-400">Scored via Content Mood Matching + TruncatedSVD Collaborative Filtering</p>
+              <p class="text-xs text-slate-400">Affective Circumplex + TF-IDF/LSA Plot Semantics + Calibrated TruncatedSVD</p>
             </div>
           </div>
           <span class="text-xs bg-slate-800 border border-slate-700 px-3 py-1 rounded-full text-slate-300 font-mono" id="movies-count-badge">6 Picks</span>
@@ -253,29 +303,94 @@
             </div>
             <div>
               <h2 class="text-xl font-bold font-heading text-white">Recommended Soundtracks & Tracks</h2>
-              <p class="text-xs text-slate-400">Filtered by Spotify Audio Features (Valence, Energy, Tempo) + MMR Diversity</p>
+              <p class="text-xs text-slate-400">Spotify Audio Features + Rocchio Active Learning + Real 30s iTunes Audio Previews</p>
             </div>
           </div>
           <span class="text-xs bg-slate-800 border border-slate-700 px-3 py-1 rounded-full text-slate-300 font-mono" id="music-count-badge">6 Tracks</span>
         </div>
         <div id="music-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
       </section>
+    </div>
 
+    <!-- TAB 2: ISO-PRINCIPLE MOOD JOURNEY ARC -->
+    <div id="tab-arc" class="hidden space-y-6">
+      <div class="glass rounded-2xl p-6 space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <div>
+            <span class="text-[11px] uppercase tracking-wider font-bold text-pink-400">Music Therapy Iso-Principle Sequencing</span>
+            <h2 id="arc-title" class="text-2xl font-bold font-heading text-white mt-0.5">Exhaustion → Uplift Soundscape</h2>
+            <p class="text-xs text-slate-400 mt-1">Starts by validating your current mood, then smoothly steps valence, energy, and BPM across 5 tracks into your destination feature film.</p>
+          </div>
+          <div class="flex items-center space-x-2">
+            <span id="arc-duration" class="text-xs font-mono px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-300">~18 min</span>
+            <button onclick="downloadArcM3U()" class="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Export .M3U Playlist</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Progression Curve + Paired Feature Film -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 bg-slate-950/90 p-4 rounded-xl border border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-200">5-Stage Valence & Energy Trajectory</span>
+              <span class="text-[11px] text-slate-400">Smooth S-curve transition</span>
+            </div>
+            <div class="h-60">
+              <canvas id="arcChart"></canvas>
+            </div>
+          </div>
+
+          <div id="arc-paired-movie" class="lg:col-span-5 glass-card rounded-xl overflow-hidden border border-violet-500/30 flex flex-col"></div>
+        </div>
+
+        <!-- 5 Progressive Track Cards -->
+        <div>
+          <h3 class="text-sm font-bold text-slate-200 uppercase tracking-wider mb-3">Your 5-Stage Progressive Queue</h3>
+          <div id="arc-tracks-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: WATCHLIST & MOOD HISTORY -->
+    <div id="tab-watchlist" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <section class="lg:col-span-7 glass rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-lg font-bold font-heading text-white">Saved Watchlist & Playlist</h2>
+            <p class="text-xs text-slate-400">Persisted in SQLite per persona profile</p>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button onclick="exportWatchlistM3U()" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-semibold transition">Export .M3U</button>
+            <button onclick="exportWatchlistJSON()" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition">Export JSON</button>
+          </div>
+        </div>
+        <div id="watchlist-container" class="space-y-3"></div>
+      </section>
+
+      <section class="lg:col-span-5 glass rounded-2xl p-6 space-y-4">
+        <div class="border-b border-slate-800 pb-3">
+          <h2 class="text-lg font-bold font-heading text-white">Recent Mood History</h2>
+          <p class="text-xs text-slate-400">Click any past check-in to replay recommendations</p>
+        </div>
+        <div id="mood-history-container" class="space-y-2.5 max-h-[540px] overflow-y-auto pr-1"></div>
+      </section>
     </div>
 
   </main>
 
-  <!-- Metrics & Evaluation Modal -->
+  <!-- Metrics & 4-Model Held-Out Benchmark Modal -->
   <div id="metrics-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 hidden">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-3xl w-full p-6 sm:p-8 max-h-[90vh] overflow-y-auto space-y-6 shadow-2xl">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-4xl w-full p-6 sm:p-8 max-h-[92vh] overflow-y-auto space-y-6 shadow-2xl">
       <div class="flex justify-between items-center border-b border-slate-800 pb-4">
         <div class="flex items-center space-x-3">
           <div class="p-2 bg-violet-600/20 rounded-lg text-violet-400">
             <i data-lucide="activity" class="w-6 h-6"></i>
           </div>
           <div>
-            <h3 class="text-xl font-bold font-heading text-white">Offline Evaluation & Ranking Metrics</h3>
-            <p class="text-xs text-slate-400">Quantitative validation across standard test scenarios</p>
+            <h3 class="text-xl font-bold font-heading text-white">Offline Evaluation & 80/20 Held-Out Benchmark</h3>
+            <p class="text-xs text-slate-400">Genuine train/test split comparing Popularity, Content-Only, SVD-Only, and Hybrid + MMR</p>
           </div>
         </div>
         <button onclick="closeMetricsModal()" class="text-slate-400 hover:text-white p-2">
@@ -284,41 +399,62 @@
       </div>
 
       <!-- KPI Metric Cards -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div class="bg-slate-850 p-4 rounded-xl border border-slate-800 text-center">
-          <div class="text-xs text-slate-400 font-medium">NDCG@5</div>
-          <div id="metric-ndcg" class="text-2xl font-bold text-violet-400 mt-1 font-mono">0.942</div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 text-center">
+          <div class="text-xs text-slate-400 font-medium">Mood NDCG@5</div>
+          <div id="metric-ndcg" class="text-2xl font-bold text-violet-400 mt-1 font-mono">—</div>
           <div class="text-[10px] text-slate-500 mt-0.5">Ranking Gain</div>
         </div>
-        <div class="bg-slate-850 p-4 rounded-xl border border-slate-800 text-center">
-          <div class="text-xs text-slate-400 font-medium">MAP@5</div>
-          <div id="metric-map" class="text-2xl font-bold text-pink-400 mt-1 font-mono">0.880</div>
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 text-center">
+          <div class="text-xs text-slate-400 font-medium">Mood MAP@5</div>
+          <div id="metric-map" class="text-2xl font-bold text-pink-400 mt-1 font-mono">—</div>
           <div class="text-[10px] text-slate-500 mt-0.5">Mean Avg Precision</div>
         </div>
-        <div class="bg-slate-850 p-4 rounded-xl border border-slate-800 text-center">
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 text-center">
           <div class="text-xs text-slate-400 font-medium">Intra-List Diversity</div>
-          <div id="metric-ild" class="text-2xl font-bold text-emerald-400 mt-1 font-mono">0.684</div>
-          <div class="text-[10px] text-slate-500 mt-0.5">Genre Dissimilarity</div>
+          <div id="metric-ild" class="text-2xl font-bold text-emerald-400 mt-1 font-mono">—</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">MMR Genre Distance</div>
         </div>
-        <div class="bg-slate-850 p-4 rounded-xl border border-slate-800 text-center">
-          <div class="text-xs text-slate-400 font-medium">Mean Latency</div>
-          <div id="metric-latency" class="text-2xl font-bold text-amber-400 mt-1 font-mono">14 ms</div>
-          <div class="text-[10px] text-slate-500 mt-0.5">Sub-50ms Budget</div>
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 text-center">
+          <div class="text-xs text-slate-400 font-medium">Hybrid Held-Out RMSE</div>
+          <div id="metric-rmse" class="text-2xl font-bold text-amber-400 mt-1 font-mono">—</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">80/20 Rating Split</div>
+        </div>
+      </div>
+
+      <!-- 4-Model Held-Out Comparison Table -->
+      <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+        <div class="flex items-center justify-between mb-3">
+          <h4 class="text-sm font-semibold text-slate-200">Held-Out 80/20 Model Comparison (Zero Data Leakage)</h4>
+          <span class="text-[11px] text-emerald-400 font-mono">Lowest RMSE & Highest Diversity = Hybrid + MMR</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-800">
+                <th class="py-2 pr-3">Model Strategy</th>
+                <th class="py-2 px-2 text-right">RMSE ↓</th>
+                <th class="py-2 px-2 text-right">NDCG@5 ↑</th>
+                <th class="py-2 px-2 text-right">MAP@5 ↑</th>
+                <th class="py-2 px-2 text-right">P@5 ↑</th>
+                <th class="py-2 px-2 text-right">ILD ↑</th>
+                <th class="py-2 pl-2 text-right">Coverage ↑</th>
+              </tr>
+            </thead>
+            <tbody id="heldout-table-body" class="divide-y divide-slate-800/70 font-mono"></tbody>
+          </table>
         </div>
       </div>
 
       <!-- Chart: Diversity vs Accuracy Trade-off -->
       <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
         <h4 class="text-sm font-semibold text-slate-200 mb-2 flex items-center justify-between">
-          <span>Maximal Marginal Relevance (MMR) Trade-Off Curve</span>
-          <span class="text-xs font-normal text-slate-400">Diversity vs. Ranking Accuracy</span>
+          <span>Maximal Marginal Relevance (MMR) Sensitivity Curve</span>
+          <span class="text-xs font-normal text-slate-400">Diversity Weight vs. Ranking Quality</span>
         </h4>
-        <div class="h-64">
+        <div class="h-60">
           <canvas id="tradeoffChart"></canvas>
         </div>
-        <p class="text-[11px] text-slate-500 mt-2">
-          As diversity penalty weight increases from 0.0 to 1.0, intra-list distance expands, preventing filter bubble clustering while preserving strong NDCG.
-        </p>
       </div>
 
       <div class="border-t border-slate-800 pt-4 flex justify-end">
@@ -327,17 +463,17 @@
     </div>
   </div>
 
-  <!-- Interview Talking Points Modal -->
+  <!-- Architecture & Interview Talking Points Modal -->
   <div id="interview-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 hidden">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-3xl w-full p-6 sm:p-8 max-h-[90vh] overflow-y-auto space-y-6 shadow-2xl">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-3xl w-full p-6 sm:p-8 max-h-[90vh] overflow-y-auto space-y-5 shadow-2xl">
       <div class="flex justify-between items-center border-b border-slate-800 pb-4">
         <div class="flex items-center space-x-3">
           <div class="p-2 bg-pink-600/20 rounded-lg text-pink-400">
             <i data-lucide="award" class="w-6 h-6"></i>
           </div>
           <div>
-            <h3 class="text-xl font-bold font-heading text-white">Interview Talking Points & Architecture</h3>
-            <p class="text-xs text-slate-400">Key engineering decisions & design principles for Day 13</p>
+            <h3 class="text-xl font-bold font-heading text-white">AuraMatch v2.0 Architecture & Interview Guide</h3>
+            <p class="text-xs text-slate-400">Production Recommender System Design Decisions</p>
           </div>
         </div>
         <button onclick="closeInterviewModal()" class="text-slate-400 hover:text-white p-2">
@@ -345,41 +481,22 @@
         </button>
       </div>
 
-      <div class="space-y-4 text-xs sm:text-sm text-slate-300">
+      <div class="space-y-3.5 text-xs sm:text-sm text-slate-300">
         <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700/60">
-          <h4 class="font-bold text-violet-400 text-base mb-1">1. Cold Start Strategy</h4>
-          <p class="text-slate-300 leading-relaxed">
-            Pure collaborative filtering fails when a new user arrives (empty rating vector) or new items are ingested. AuraMatch employs an empirical Bayesian prior:
-            <code class="text-amber-300 bg-slate-900 px-1 py-0.5 rounded text-xs">WR = (v / (v + m)) * R + (m / (v + m)) * C</code>
-            combined with immediate projection of in-session feedback (likes/star ratings) into the latent SVD factor space <code class="text-amber-300 bg-slate-900 px-1 py-0.5 rounded text-xs">u_session = R_session * V^T</code>.
-          </p>
+          <h4 class="font-bold text-violet-400 mb-1">1. Hybrid Affective NLP + Semantic Embeddings</h4>
+          <p class="leading-relaxed">Combines contrastive clause segmentation (<em>current fatigue</em> vs. <em>target uplift</em>), zero-shot TF-IDF affective prototypes, optional Hugging Face GoEmotions transformers, and TF-IDF + LSA plot/tag embeddings so thematic prompts like <em>"rainy neon Tokyo loneliness"</em> match semantically.</p>
         </div>
-
         <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700/60">
-          <h4 class="font-bold text-pink-400 text-base mb-1">2. Diversity vs. Accuracy & MMR Re-Ranking</h4>
-          <p class="text-slate-300 leading-relaxed">
-            Greedy top-K recommenders suffer from severe redundancy (e.g., 5 superhero movies or 5 tracks by the same artist). We implement Maximal Marginal Relevance (MMR):
-            <br>
-            <code class="text-amber-300 bg-slate-900 px-1 py-0.5 rounded text-xs">MMR = argmax [ λ * Rel(d) - (1 - λ) * max Sim(d, s) ]</code>.
-            By exposing the λ slider, users directly balance tight mood relevance against serendipitous genre exploration.
-          </p>
+          <h4 class="font-bold text-pink-400 mb-1">2. Mean-Centered SVD + Rocchio Music Active Learning</h4>
+          <p class="leading-relaxed">Movies use mean-centered TruncatedSVD with Bayesian cold-start priors and O(k·N) fold-in projection for persona/session ratings. Music feedback computes a live Rocchio audio-genre preference centroid in 5D Spotify feature space.</p>
         </div>
-
         <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700/60">
-          <h4 class="font-bold text-emerald-400 text-base mb-1">3. Offline Evaluation Metrics (NDCG, MAP, ILD)</h4>
-          <p class="text-slate-300 leading-relaxed">
-            Recommendation systems cannot rely on accuracy or RMSE alone because position matters:
-            <br>• <strong>NDCG@K</strong> evaluates whether highly relevant items appear at the very top of the ranking with logarithmic position discounting.
-            <br>• <strong>MAP@K</strong> quantifies precision across rank cutoffs.
-            <br>• <strong>Intra-List Diversity (ILD)</strong> measures the mean pairwise distance between recommended items to mathematically penalize homogeneity.
-          </p>
+          <h4 class="font-bold text-emerald-400 mb-1">3. Iso-Principle Progressive Mood Arcs</h4>
+          <p class="leading-relaxed">Instead of abruptly blasting high-energy pop at an exhausted user, AuraMatch interpolates an S-curve across 5 progressive songs from your current affective state to your target mood, culminating in a paired feature film.</p>
         </div>
-
         <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700/60">
-          <h4 class="font-bold text-amber-400 text-base mb-1">4. Emotion Extraction & Mood Trajectories</h4>
-          <p class="text-slate-300 leading-relaxed">
-            When a user states: <em>"exhausted but want something uplifting"</em>, a naive sentiment classifier sees "exhausted" (negative/low energy). Our clause segmentation identifies contrastive conjunctions, separating the user's current fatigue from their desired regulatory target (Valence: 0.88, Energy: 0.75).
-          </p>
+          <h4 class="font-bold text-amber-400 mb-1">4. Genuine Held-Out Evaluation & Score Attribution</h4>
+          <p class="leading-relaxed">Evaluates Popularity, Content-Only, SVD-Only, and Hybrid + MMR on an 80/20 per-user held-out split with zero leakage, and renders live additive score attribution bars on every card.</p>
         </div>
       </div>
 
@@ -389,119 +506,244 @@
     </div>
   </div>
 
-  <!-- Web Audio Synthesizer for instant preview playback -->
+  <!-- Audio Engine: Real 30s iTunes HTML5 Audio + Web Audio Harmonic Synth Fallback -->
   <script>
+    let htmlAudio = null;
     let audioCtx = null;
+    let synthInterval = null;
     let currentOscillators = [];
     let playingTrackId = null;
 
-    function playSyntheticPreview(trackId, valence, energy, tempo) {
+    function playTrackPreview(trackId, previewUrl, valence, energy, tempo) {
       if (playingTrackId === trackId) {
         stopAudioPreview();
         return;
       }
       stopAudioPreview();
-      
+      playingTrackId = trackId;
+      updatePlayButtons(trackId, true);
+
+      if (previewUrl && previewUrl !== 'null' && previewUrl !== '') {
+        htmlAudio = new Audio(previewUrl);
+        htmlAudio.volume = 0.75;
+        htmlAudio.onended = () => stopAudioPreview();
+        htmlAudio.onerror = () => playSynthFallback(trackId, valence, energy, tempo);
+        htmlAudio.play().catch(() => playSynthFallback(trackId, valence, energy, tempo));
+      } else {
+        playSynthFallback(trackId, valence, energy, tempo);
+      }
+    }
+
+    function playSynthFallback(trackId, valence, energy, tempo) {
       try {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!audioCtx) audioCtx = new AudioContext();
         if (audioCtx.state === 'suspended') audioCtx.resume();
 
-        playingTrackId = trackId;
-        const btn = document.getElementById(`play-btn-${trackId}`);
-        if (btn) btn.innerHTML = `<i data-lucide="square" class="w-4 h-4 text-pink-400"></i><span>Stop</span>`;
-        lucide.createIcons();
-
-        // Musical scales based on valence: Major if high valence, Minor/Pentatonic if low valence
-        const baseFreq = valence > 0.5 ? 261.63 : 220.0; // C4 vs A3
-        const scale = valence > 0.5 
-          ? [0, 4, 7, 12, 16] // Major arpeggio
-          : [0, 3, 7, 10, 12]; // Minor arpeggio
-
+        const baseFreq = valence > 0.5 ? 261.63 : 220.0;
+        const scale = valence > 0.5 ? [0, 4, 7, 12, 16] : [0, 3, 7, 10, 12];
         const noteInterval = Math.max(0.18, 60.0 / (tempo * (energy > 0.7 ? 2 : 1)));
         let noteIdx = 0;
 
-        const intervalId = setInterval(() => {
+        synthInterval = setInterval(() => {
           if (playingTrackId !== trackId) {
-            clearInterval(intervalId);
+            clearInterval(synthInterval);
             return;
           }
-          const semi = scale[noteIdx % scale.length];
-          const freq = baseFreq * Math.pow(2, semi / 12);
-          
+          const freq = baseFreq * Math.pow(2, scale[noteIdx % scale.length] / 12);
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
-          
-          osc.type = energy > 0.6 ? 'sawtooth' : 'sine';
+          osc.type = energy > 0.6 ? 'triangle' : 'sine';
           osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-
-          gain.gain.setValueAtTime(0.08 * (energy + 0.3), audioCtx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + noteInterval * 1.5);
-
+          gain.gain.setValueAtTime(0.07 * (energy + 0.3), audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + noteInterval * 1.4);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
-
           osc.start();
-          osc.stop(audioCtx.currentTime + noteInterval * 1.5);
+          osc.stop(audioCtx.currentTime + noteInterval * 1.4);
           currentOscillators.push(osc);
-
           noteIdx++;
         }, noteInterval * 1000);
 
-        // Auto stop after 12 seconds
-        setTimeout(() => {
-          if (playingTrackId === trackId) stopAudioPreview();
-        }, 12000);
-
+        setTimeout(() => { if (playingTrackId === trackId) stopAudioPreview(); }, 10000);
       } catch (e) {
-        console.warn("Audio Context playback error:", e);
+        console.warn("Audio preview fallback error:", e);
       }
     }
 
     function stopAudioPreview() {
-      if (playingTrackId) {
-        const btn = document.getElementById(`play-btn-${playingTrackId}`);
-        if (btn) btn.innerHTML = `<i data-lucide="play" class="w-4 h-4 text-emerald-400"></i><span>Preview</span>`;
-        lucide.createIcons();
-      }
-      currentOscillators.forEach(osc => {
-        try { osc.stop(); } catch(e) {}
-      });
-      currentOscillators = [];
+      const prevId = playingTrackId;
       playingTrackId = null;
+      if (prevId) updatePlayButtons(prevId, false);
+      if (htmlAudio) {
+        try { htmlAudio.pause(); htmlAudio.currentTime = 0; } catch (e) {}
+        htmlAudio = null;
+      }
+      if (synthInterval) { clearInterval(synthInterval); synthInterval = null; }
+      currentOscillators.forEach(o => { try { o.stop(); } catch (e) {} });
+      currentOscillators = [];
+    }
+
+    function updatePlayButtons(trackId, isPlaying) {
+      document.querySelectorAll(`[data-play-track="${trackId}"]`).forEach(btn => {
+        const hasReal = btn.getAttribute("data-has-real") === "true";
+        if (isPlaying) {
+          btn.innerHTML = `<i data-lucide="square" class="w-3.5 h-3.5 text-pink-400"></i><span>Stop</span>`;
+        } else {
+          btn.innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5 text-emerald-400"></i><span>${hasReal ? '30s Preview' : 'Synth Preview'}</span>`;
+        }
+      });
+      lucide.createIcons();
     }
   </script>
 
-  <!-- Core Dashboard Application Script -->
+  <!-- Core Application Controller -->
   <script>
+    let currentProfileId = "guest";
+    let profilesList = [];
     let currentValence = 0.88;
     let currentEnergy = 0.75;
     let currentNovelty = 0.20;
     let currentDiversity = 0.35;
     let currentPresets = [];
+    let currentArcData = null;
+    let currentWatchlistItems = [];
+    let activeTab = "discover";
     let tradeoffChartInstance = null;
+    let arcChartInstance = null;
+    let metricsDataCache = null;
 
-    // Initialize application on load
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       lucide.createIcons();
       setupAffectiveCanvas();
-      loadPresets();
-      loadMetrics();
-      handleRecommend();
-      if (window.location.hash === '#metrics') {
-        setTimeout(openMetricsModal, 600);
+      await Promise.all([loadProfiles(), loadPresets(), loadMetrics()]);
+
+      if (window.location.hash === "#arc") {
+        await handleRecommend();
+        await switchTab("arc");
+      } else if (window.location.hash === "#watchlist") {
+        switchTab("watchlist");
+      } else if (window.location.hash === "#metrics") {
+        await handleRecommend();
+        openMetricsModal();
+      } else {
+        await handleRecommend();
       }
     });
 
-    // 2D Affective Plane Canvas Setup
+    // --- Voice Input (Web Speech API) ---
+    let recognition = null;
+    function toggleVoiceInput() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById("btn-voice");
+      if (!SpeechRec) {
+        alert("Voice input requires Chrome, Edge, or Safari (Web Speech API).");
+        return;
+      }
+      if (recognition) {
+        recognition.stop();
+        recognition = null;
+        btn.classList.remove("mic-recording", "bg-rose-600", "text-white");
+        return;
+      }
+      recognition = new SpeechRec();
+      recognition.lang = "en-US";
+      recognition.interimResults = false;
+      btn.classList.add("mic-recording", "bg-rose-600", "text-white");
+      recognition.onresult = (e) => {
+        const transcript = e.results[0][0].transcript;
+        document.getElementById("mood-input").value = transcript;
+        handleRecommend();
+      };
+      recognition.onend = () => {
+        btn.classList.remove("mic-recording", "bg-rose-600", "text-white");
+        recognition = null;
+      };
+      recognition.start();
+    }
+
+    // --- Profiles & Personas ---
+    async function loadProfiles() {
+      try {
+        const res = await fetch("/api/profiles");
+        const data = await res.json();
+        profilesList = data.profiles || [];
+        const sel = document.getElementById("profile-selector");
+        sel.innerHTML = "";
+        profilesList.forEach(p => {
+          const opt = document.createElement("option");
+          opt.value = p.profile_id;
+          opt.className = "bg-slate-900 text-slate-100";
+          const countTag = p.movie_ratings_count > 0 ? ` (${p.movie_ratings_count}★)` : " (Cold-Start)";
+          opt.text = `${p.name}${countTag}`;
+          if (p.profile_id === currentProfileId) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        updatePersonaBanner();
+      } catch (e) {
+        console.error("Failed to load profiles", e);
+      }
+    }
+
+    function updatePersonaBanner() {
+      const p = profilesList.find(x => x.profile_id === currentProfileId);
+      if (p) {
+        document.getElementById("persona-tagline-text").innerText = p.tagline || "Custom taste profile";
+        document.getElementById("watchlist-count-pill").innerText = p.watchlist_count ?? 0;
+      }
+    }
+
+    async function handleProfileSwitch() {
+      currentProfileId = document.getElementById("profile-selector").value;
+      updatePersonaBanner();
+      if (activeTab === "arc") await loadMoodArc();
+      else if (activeTab === "watchlist") await loadWatchlistAndHistory();
+      else await handleRecommend(true);
+    }
+
+    async function promptCreateProfile() {
+      const name = prompt("Enter a name for your new taste profile (e.g. Alex):");
+      if (!name || !name.trim()) return;
+      const tagline = prompt("Optional short taste bio (e.g. Loves indie sci-fi & jazz):") || "";
+      const res = await fetch("/api/profiles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), tagline: tagline.trim() })
+      });
+      const data = await res.json();
+      if (data.profile) {
+        currentProfileId = data.profile.profile_id;
+        await loadProfiles();
+        await handleRecommend();
+      }
+    }
+
+    // --- Tab Switching ---
+    async function switchTab(tabName) {
+      activeTab = tabName;
+      ["discover", "arc", "watchlist"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tabName);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          btn.classList.add("tab-active");
+          btn.classList.remove("bg-slate-900/70", "text-slate-300");
+        } else {
+          btn.classList.remove("tab-active");
+          btn.classList.add("bg-slate-900/70", "text-slate-300");
+        }
+      });
+
+      if (tabName === "arc") await loadMoodArc();
+      if (tabName === "watchlist") await loadWatchlistAndHistory();
+      lucide.createIcons();
+    }
+
+    // --- 2D Affective Plane Canvas ---
     function setupAffectiveCanvas() {
       const box = document.getElementById("affective-box");
       const dot = document.getElementById("mood-dot");
 
       function updateDot(v, e) {
-        const rect = box.getBoundingClientRect();
-        // X: Valence (0.0 to 1.0) -> left: (v * 100)%
-        // Y: Energy (0.0 to 1.0) -> bottom: (e * 100)% (so top is 100 - e*100)
         dot.style.left = `${v * 100}%`;
         dot.style.top = `${(1.0 - e) * 100}%`;
         document.getElementById("canvas-label").innerText = `V: ${v.toFixed(2)} | E: ${e.toFixed(2)}`;
@@ -513,11 +755,8 @@
         const clientY = event.clientY || (event.touches && event.touches[0].clientY);
         if (!clientX || !clientY) return;
 
-        let v = (clientX - rect.left) / rect.width;
-        let e = 1.0 - ((clientY - rect.top) / rect.height);
-
-        v = Math.max(0.05, Math.min(0.95, v));
-        e = Math.max(0.05, Math.min(0.95, e));
+        let v = Math.max(0.05, Math.min(0.95, (clientX - rect.left) / rect.width));
+        let e = Math.max(0.05, Math.min(0.95, 1.0 - ((clientY - rect.top) / rect.height)));
 
         currentValence = parseFloat(v.toFixed(2));
         currentEnergy = parseFloat(e.toFixed(2));
@@ -539,7 +778,6 @@
       window.addEventListener("touchmove", (e) => { if (isDragging) handleBoxPointer(e); }, { passive: true });
       window.addEventListener("touchend", () => { isDragging = false; });
 
-      // Initial placement
       updateDot(currentValence, currentEnergy);
     }
 
@@ -566,10 +804,12 @@
     function debounceRecommend() {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        handleRecommend(true);
+        if (activeTab === "arc") loadMoodArc(true);
+        else handleRecommend(true);
       }, 250);
     }
 
+    // --- Presets ---
     async function loadPresets() {
       try {
         const res = await fetch("/api/presets");
@@ -577,7 +817,6 @@
         currentPresets = data.presets || [];
         const container = document.getElementById("presets-container");
         container.innerHTML = "";
-
         currentPresets.forEach((p, idx) => {
           const pill = document.createElement("button");
           pill.className = "text-xs px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80 hover:border-violet-500 hover:bg-slate-800 text-slate-300 hover:text-white transition flex items-center space-x-1.5 shadow-sm";
@@ -586,30 +825,18 @@
           container.appendChild(pill);
         });
         lucide.createIcons();
-      } catch (e) {
-        console.error("Failed to load presets", e);
-      }
+      } catch (e) { console.error(e); }
     }
 
     function selectPreset(idx) {
       const p = currentPresets[idx];
       if (!p) return;
       document.getElementById("mood-input").value = p.text;
-      currentValence = p.valence;
-      currentEnergy = p.energy;
-      document.getElementById("slider-valence").value = currentValence;
-      document.getElementById("slider-energy").value = currentEnergy;
-      document.getElementById("val-valence").innerText = currentValence.toFixed(2);
-      document.getElementById("val-energy").innerText = currentEnergy.toFixed(2);
-      
-      const dot = document.getElementById("mood-dot");
-      dot.style.left = `${currentValence * 100}%`;
-      dot.style.top = `${(1.0 - currentEnergy) * 100}%`;
-      document.getElementById("canvas-label").innerText = `V: ${currentValence.toFixed(2)} | E: ${currentEnergy.toFixed(2)}`;
-
-      handleRecommend();
+      if (activeTab === "arc") loadMoodArc(false);
+      else handleRecommend(false);
     }
 
+    // --- Core Recommendations ---
     async function handleRecommend(useSliderOverrides = false) {
       stopAudioPreview();
       const moodText = document.getElementById("mood-input").value.trim();
@@ -618,11 +845,13 @@
 
       const payload = {
         mood_text: moodText || "uplifting positive vibes",
+        profile_id: currentProfileId,
         valence_override: useSliderOverrides ? currentValence : null,
         energy_override: useSliderOverrides ? currentEnergy : null,
         novelty_weight: currentNovelty,
         diversity_weight: currentDiversity,
-        top_k: 6
+        top_k: 6,
+        enrich_media: true
       };
 
       try {
@@ -633,14 +862,22 @@
         });
         const data = await res.json();
 
-        // Update mood summary strip
         const ma = data.mood_analysis;
         document.getElementById("summary-dominant").innerText = `Dominant Emotion: ${ma.dominant_emotion}`;
         document.getElementById("summary-explanation").innerText = ma.explanation;
         document.getElementById("summary-trajectory").innerText = ma.trajectory;
+        document.getElementById("summary-confidence").innerText = `${Math.round((ma.confidence || 0.8) * 100)}%`;
         document.getElementById("summary-latency").innerText = `${data.meta.latency_ms} ms`;
 
-        // Update slider values to parsed values if not using manual overrides
+        const modeBadge = document.getElementById("summary-mode-badge");
+        if (data.meta.personalization_mode === "personalized_svd") {
+          modeBadge.innerText = `Personalized SVD (${data.meta.active_ratings_count}★)`;
+          modeBadge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300";
+        } else {
+          modeBadge.innerText = "Cold-Start Bayesian";
+          modeBadge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300";
+        }
+
         if (!useSliderOverrides) {
           currentValence = ma.valence;
           currentEnergy = ma.energy;
@@ -648,7 +885,6 @@
           document.getElementById("slider-energy").value = currentEnergy;
           document.getElementById("val-valence").innerText = currentValence.toFixed(2);
           document.getElementById("val-energy").innerText = currentEnergy.toFixed(2);
-
           const dot = document.getElementById("mood-dot");
           dot.style.left = `${currentValence * 100}%`;
           dot.style.top = `${(1.0 - currentEnergy) * 100}%`;
@@ -657,12 +893,34 @@
 
         renderMovies(data.recommendations.movies || []);
         renderMusic(data.recommendations.music || []);
-
+        if (activeTab === "arc") await loadMoodArc(useSliderOverrides);
       } catch (err) {
         console.error("Recommendation error:", err);
       } finally {
         btn.classList.remove("opacity-75");
       }
+    }
+
+    function renderScoreBreakdownBar(bd) {
+      if (!bd) return "";
+      return `
+        <div class="space-y-1">
+          <div class="flex justify-between text-[10px] text-slate-400">
+            <span>Why this score:</span>
+            <span class="font-mono text-slate-300">Mood ${Math.round(bd.mood_fit)}%${bd.semantic_match > 0 ? ` · Sem ${Math.round(bd.semantic_match)}%` : ''} · Taste ${Math.round(bd.taste_cf)}% · Nov ${Math.round(bd.novelty)}%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full overflow-hidden flex bg-slate-800">
+            <div class="bg-violet-500 h-full" style="width:${bd.mood_fit}%"></div>
+            <div class="bg-sky-400 h-full" style="width:${bd.semantic_match}%"></div>
+            <div class="bg-pink-500 h-full" style="width:${bd.taste_cf}%"></div>
+            <div class="bg-amber-400 h-full" style="width:${bd.novelty}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function escapeAttr(str) {
+      return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
     }
 
     function renderMovies(movies) {
@@ -673,15 +931,21 @@
       movies.forEach(m => {
         const card = document.createElement("div");
         card.className = "glass-card rounded-2xl overflow-hidden border border-slate-800 hover:border-violet-500/50 transition-all duration-300 shadow-xl flex flex-col group";
-
         const genreBadges = m.genres.map(g => `<span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-300 border border-slate-700/60">${g}</span>`).join(" ");
         const userRating = m.user_rating || 0;
 
         card.innerHTML = `
-          <div class="relative h-48 overflow-hidden bg-slate-900">
+          <div class="relative h-52 overflow-hidden bg-slate-900">
             <img src="${m.poster_url}" alt="${m.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500 opacity-90">
-            <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent"></div>
-            <div class="absolute top-3 right-3 flex items-center space-x-1 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full border border-amber-500/40 text-amber-300 text-xs font-bold">
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/35 to-transparent"></div>
+            <div class="absolute top-3 left-3">
+              <button onclick="toggleSaveItem('movie', '${m.movie_id}', '${escapeAttr(m.title)}', '${escapeAttr(m.release_year + ' · ' + m.director)}', '${escapeAttr(m.poster_url)}', '')"
+                title="Save to Watchlist"
+                class="p-1.5 rounded-full bg-black/60 backdrop-blur-md border ${m.saved ? 'border-emerald-400 text-emerald-300' : 'border-slate-700 text-slate-300 hover:text-white'} transition">
+                <i data-lucide="bookmark" class="w-3.5 h-3.5 ${m.saved ? 'fill-emerald-400' : ''}"></i>
+              </button>
+            </div>
+            <div class="absolute top-3 right-3 flex items-center space-x-1 bg-black/65 backdrop-blur-md px-2.5 py-1 rounded-full border border-amber-500/40 text-amber-300 text-xs font-bold">
               <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400 text-amber-400"></i>
               <span>${m.vote_average.toFixed(1)}</span>
             </div>
@@ -691,27 +955,27 @@
             </div>
           </div>
 
-          <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+          <div class="p-4 flex-1 flex flex-col justify-between space-y-3.5">
             <div>
-              <div class="flex flex-wrap gap-1 mb-3">${genreBadges}</div>
+              <div class="flex flex-wrap gap-1 mb-2.5">${genreBadges}</div>
               <p class="text-xs text-slate-400 line-clamp-2 leading-relaxed">${m.overview}</p>
             </div>
 
-            <!-- Explainability Badge -->
+            ${renderScoreBreakdownBar(m.score_breakdown)}
+
             <div class="bg-violet-950/40 border border-violet-800/30 p-2.5 rounded-xl flex items-start space-x-2">
               <i data-lucide="lightbulb" class="w-4 h-4 text-amber-300 shrink-0 mt-0.5"></i>
               <p class="text-[11px] text-violet-200 leading-tight">${m.explanation}</p>
             </div>
 
-            <!-- Matching Signals & Active Learning Rating -->
-            <div class="pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
+            <div class="pt-2.5 border-t border-slate-800 flex items-center justify-between text-xs">
               <div class="flex items-center space-x-2">
                 <span class="text-[10px] text-slate-400">Fit:</span>
                 <span class="font-mono text-xs font-bold text-emerald-400">${Math.round(m.content_score * 100)}%</span>
-                <span class="text-[10px] text-slate-500">| SVD CF:</span>
-                <span class="font-mono text-xs font-semibold text-purple-300">${m.cf_rating}★</span>
+                <span class="text-[10px] text-slate-500">| SVD:</span>
+                <span class="font-mono text-xs font-semibold text-purple-300">${m.cf_rating.toFixed(2)}★</span>
               </div>
-              <div class="flex items-center space-x-1" id="star-rating-${m.movie_id}">
+              <div class="flex items-center space-x-0.5">
                 ${[1, 2, 3, 4, 5].map(star => `
                   <button onclick="handleMovieRating(${m.movie_id}, ${star})" title="Rate ${star} stars" class="p-0.5 text-slate-600 hover:text-amber-400 transition">
                     <i data-lucide="star" class="w-3.5 h-3.5 ${star <= userRating ? 'fill-amber-400 text-amber-400' : ''}"></i>
@@ -733,70 +997,70 @@
 
       tracks.forEach(t => {
         const card = document.createElement("div");
-        card.className = "glass-card rounded-2xl p-5 border border-slate-800 hover:border-emerald-500/50 transition-all duration-300 shadow-xl flex flex-col justify-between space-y-4 group";
-
+        card.className = "glass-card rounded-2xl p-4 border border-slate-800 hover:border-emerald-500/50 transition-all duration-300 shadow-xl flex flex-col justify-between space-y-3.5 group";
         const liked = t.liked === 1;
         const disliked = t.liked === -1;
+        const hasReal = Boolean(t.preview_url);
 
         card.innerHTML = `
           <div class="flex items-start space-x-3.5">
             <div class="relative w-16 h-16 rounded-xl overflow-hidden bg-slate-800 shrink-0 shadow-md">
               <img src="${t.cover_art}" alt="${t.track_name}" class="w-full h-full object-cover">
-              <div class="absolute inset-0 bg-black/20"></div>
             </div>
             <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between">
-                <span class="text-[10px] uppercase font-bold tracking-wider text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-2 py-0.5 rounded-full">${t.track_genre}</span>
-                <span class="text-[11px] font-mono text-slate-400">${t.tempo} BPM</span>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[10px] uppercase font-bold tracking-wider text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-2 py-0.5 rounded-full truncate">${t.track_genre}</span>
+                <span class="text-[11px] font-mono text-slate-400 shrink-0">${Math.round(t.tempo)} BPM</span>
               </div>
               <h3 class="text-base font-bold text-white font-heading truncate mt-1">${t.track_name}</h3>
-              <p class="text-xs text-slate-400 truncate">${t.artists} · <span class="text-slate-500">${t.album_name}</span></p>
+              <p class="text-xs text-slate-400 truncate">${t.artists}</p>
             </div>
           </div>
 
-          <!-- Audio Feature Bars -->
           <div class="space-y-1.5 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800/70 text-[10px]">
             <div class="flex items-center justify-between">
-              <span class="text-slate-400">Valence (Positivity)</span>
-              <div class="w-24 h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-full bg-pink-500 rounded-full" style="width: ${Math.round(t.valence * 100)}%"></div>
-              </div>
+              <span class="text-slate-400">Valence (${Math.round(t.valence * 100)}%)</span>
+              <div class="w-28 h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-pink-500" style="width:${Math.round(t.valence * 100)}%"></div></div>
             </div>
             <div class="flex items-center justify-between">
-              <span class="text-slate-400">Energy (Intensity)</span>
-              <div class="w-24 h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-full bg-amber-400 rounded-full" style="width: ${Math.round(t.energy * 100)}%"></div>
-              </div>
+              <span class="text-slate-400">Energy (${Math.round(t.energy * 100)}%)</span>
+              <div class="w-28 h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-amber-400" style="width:${Math.round(t.energy * 100)}%"></div></div>
             </div>
             <div class="flex items-center justify-between">
-              <span class="text-slate-400">Danceability</span>
-              <div class="w-24 h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-full bg-violet-400 rounded-full" style="width: ${Math.round(t.danceability * 100)}%"></div>
-              </div>
+              <span class="text-slate-400">Danceability (${Math.round(t.danceability * 100)}%)</span>
+              <div class="w-28 h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-violet-400" style="width:${Math.round(t.danceability * 100)}%"></div></div>
             </div>
           </div>
 
-          <!-- Explainability Note -->
+          ${renderScoreBreakdownBar(t.score_breakdown)}
+
           <div class="bg-emerald-950/30 border border-emerald-800/30 p-2.5 rounded-xl flex items-start space-x-2">
             <i data-lucide="music-2" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
             <p class="text-[11px] text-emerald-200 leading-tight">${t.explanation}</p>
           </div>
 
-          <!-- Player & Feedback Controls -->
           <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-            <button 
-              id="play-btn-${t.track_id}"
-              onclick="playSyntheticPreview('${t.track_id}', ${t.valence}, ${t.energy}, ${t.tempo})"
+            <button
+              data-play-track="${t.track_id}"
+              data-has-real="${hasReal}"
+              onclick="playTrackPreview('${t.track_id}', '${escapeAttr(t.preview_url || '')}', ${t.valence}, ${t.energy}, ${t.tempo})"
               class="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-semibold transition">
-              <i data-lucide="play" class="w-4 h-4 text-emerald-400"></i>
-              <span>Preview</span>
+              <i data-lucide="play" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>${hasReal ? '30s Preview' : 'Synth Preview'}</span>
             </button>
 
-            <div class="flex items-center space-x-2">
-              <button onclick="handleMusicFeedback('${t.track_id}', 'like')" class="p-1.5 rounded-lg ${liked ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white bg-slate-800'} transition">
+            <div class="flex items-center space-x-1.5">
+              <button onclick="toggleSaveItem('music', '${t.track_id}', '${escapeAttr(t.track_name)}', '${escapeAttr(t.artists)}', '${escapeAttr(t.cover_art)}', '${escapeAttr(t.preview_url || '')}')"
+                title="Save to Playlist"
+                class="p-1.5 rounded-lg ${t.saved ? 'bg-violet-600 text-white' : 'text-slate-400 hover:text-white bg-slate-800'} transition">
+                <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="handleMusicFeedback('${t.track_id}', 'like')" title="Like (Rocchio Active Learning)"
+                class="p-1.5 rounded-lg ${liked ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white bg-slate-800'} transition">
                 <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
               </button>
-              <button onclick="handleMusicFeedback('${t.track_id}', 'dislike')" class="p-1.5 rounded-lg ${disliked ? 'bg-rose-600 text-white' : 'text-slate-400 hover:text-white bg-slate-800'} transition">
+              <button onclick="handleMusicFeedback('${t.track_id}', 'dislike')" title="Dislike"
+                class="p-1.5 rounded-lg ${disliked ? 'bg-rose-600 text-white' : 'text-slate-400 hover:text-white bg-slate-800'} transition">
                 <i data-lucide="thumbs-down" class="w-3.5 h-3.5"></i>
               </button>
             </div>
@@ -807,97 +1071,330 @@
       lucide.createIcons();
     }
 
+    // --- Iso-Principle Mood Journey Arc ---
+    async function loadMoodArc(useSliderOverrides = false) {
+      const moodText = document.getElementById("mood-input").value.trim() || "exhausted after a brutal week but want something uplifting";
+      const res = await fetch("/api/mood-arc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mood_text: moodText,
+          profile_id: currentProfileId,
+          valence_override: useSliderOverrides ? currentValence : null,
+          energy_override: useSliderOverrides ? currentEnergy : null,
+          enrich_media: true
+        })
+      });
+      const arc = await res.json();
+      currentArcData = arc;
+
+      document.getElementById("arc-title").innerText = arc.journey_title;
+      document.getElementById("arc-duration").innerText = `5 tracks · ~${arc.total_duration_min} min`;
+
+      renderArcChart(arc.tracks || []);
+      renderPairedMovie(arc.paired_movie);
+      renderArcTracks(arc.tracks || []);
+      lucide.createIcons();
+    }
+
+    function renderArcChart(tracks) {
+      const ctx = document.getElementById("arcChart").getContext("2d");
+      if (arcChartInstance) arcChartInstance.destroy();
+
+      arcChartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: tracks.map(t => `Step ${t.step}: ${t.track_name.slice(0, 14)}`),
+          datasets: [
+            {
+              label: "Valence (Positivity)",
+              data: tracks.map(t => t.valence),
+              borderColor: "#ec4899",
+              backgroundColor: "rgba(236, 72, 153, 0.14)",
+              borderWidth: 2.5,
+              pointRadius: 5,
+              tension: 0.35,
+              fill: true
+            },
+            {
+              label: "Energy (Arousal)",
+              data: tracks.map(t => t.energy),
+              borderColor: "#8b5cf6",
+              backgroundColor: "rgba(139, 92, 246, 0.12)",
+              borderWidth: 2.5,
+              pointRadius: 5,
+              tension: 0.35,
+              fill: true
+            }
+          ]
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 1, grid: { color: "rgba(255,255,255,0.06)" }, ticks: { color: "#94a3b8" } },
+            x: { grid: { color: "rgba(255,255,255,0.05)" }, ticks: { color: "#cbd5e1", font: { size: 10 } } }
+          },
+          plugins: {
+            legend: { labels: { color: "#e2e8f0" } }
+          }
+        }
+      });
+    }
+
+    function renderPairedMovie(m) {
+      const el = document.getElementById("arc-paired-movie");
+      if (!m) { el.innerHTML = ""; return; }
+      el.innerHTML = `
+        <div class="relative h-44 bg-slate-900">
+          <img src="${m.poster_url}" alt="${m.title}" class="w-full h-full object-cover opacity-90">
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent"></div>
+          <span class="absolute top-3 left-3 text-[10px] font-bold uppercase tracking-wider bg-violet-600/90 text-white px-2.5 py-1 rounded-full">Destination Feature Film</span>
+          <div class="absolute bottom-3 left-4 right-4">
+            <div class="text-[11px] text-violet-300">${m.release_year} · Dir. ${m.director} · ★ ${m.vote_average}</div>
+            <h3 class="text-lg font-bold font-heading text-white truncate">${m.title}</h3>
+          </div>
+        </div>
+        <div class="p-4 flex-1 flex flex-col justify-between space-y-2.5">
+          <p class="text-xs text-slate-300 leading-relaxed">${m.pairing_rationale}</p>
+          <p class="text-[11px] text-slate-400 line-clamp-2">${m.overview}</p>
+          <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-800">
+            <span class="font-mono text-purple-300">SVD Taste: ${m.cf_rating.toFixed(2)}★</span>
+            <button onclick="toggleSaveItem('movie', '${m.movie_id}', '${escapeAttr(m.title)}', '${escapeAttr(m.release_year + ' · ' + m.director)}', '${escapeAttr(m.poster_url)}', '')" class="text-emerald-300 hover:text-emerald-200 font-semibold flex items-center space-x-1">
+              <i data-lucide="bookmark" class="w-3.5 h-3.5"></i><span>Save Film</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderArcTracks(tracks) {
+      const container = document.getElementById("arc-tracks-list");
+      container.innerHTML = "";
+      tracks.forEach(t => {
+        const hasReal = Boolean(t.preview_url);
+        const row = document.createElement("div");
+        row.className = "glass-card rounded-xl p-3.5 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+        row.innerHTML = `
+          <div class="flex items-center space-x-3.5 min-w-0">
+            <div class="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-slate-800">
+              <img src="${t.cover_art}" alt="${t.track_name}" class="w-full h-full object-cover">
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center space-x-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-pink-500/20 border border-pink-500/30 text-pink-300">${t.stage_label}</span>
+                <span class="text-[10px] text-slate-400 font-mono">V: ${t.valence.toFixed(2)} · E: ${t.energy.toFixed(2)} · ${Math.round(t.tempo)} BPM</span>
+              </div>
+              <div class="text-sm font-bold text-white truncate mt-0.5">${t.track_name} <span class="text-slate-400 font-normal">by ${t.artists}</span></div>
+              <div class="text-[11px] text-slate-400 truncate">${t.stage_note}</div>
+            </div>
+          </div>
+          <div class="flex items-center space-x-2 shrink-0">
+            <button
+              data-play-track="${t.track_id}"
+              data-has-real="${hasReal}"
+              onclick="playTrackPreview('${t.track_id}', '${escapeAttr(t.preview_url || '')}', ${t.valence}, ${t.energy}, ${t.tempo})"
+              class="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition">
+              <i data-lucide="play" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>${hasReal ? '30s Preview' : 'Synth Preview'}</span>
+            </button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function downloadArcM3U() {
+      if (!currentArcData || !currentArcData.m3u_playlist) return;
+      triggerDownload("auramatch-mood-journey.m3u", currentArcData.m3u_playlist, "audio/x-mpegurl");
+    }
+
+    // --- Feedback & Watchlist ---
     async function handleMovieRating(movieId, rating) {
-      try {
-        await fetch("/api/feedback", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ item_type: "movie", item_id: String(movieId), rating: rating })
-        });
-        handleRecommend(true);
-      } catch (e) {
-        console.error("Feedback error", e);
-      }
+      await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile_id: currentProfileId, item_type: "movie", item_id: String(movieId), rating: rating })
+      });
+      await loadProfiles();
+      await handleRecommend(true);
     }
 
     async function handleMusicFeedback(trackId, action) {
-      try {
-        await fetch("/api/feedback", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ item_type: "music", item_id: trackId, action: action })
-        });
-        handleRecommend(true);
-      } catch (e) {
-        console.error("Music feedback error", e);
-      }
+      await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile_id: currentProfileId, item_type: "music", item_id: trackId, action: action })
+      });
+      await loadProfiles();
+      await handleRecommend(true);
     }
 
+    async function toggleSaveItem(itemType, itemId, title, subtitle, imageUrl, previewUrl) {
+      const res = await fetch("/api/watchlist/toggle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: currentProfileId,
+          item_type: itemType,
+          item_id: String(itemId),
+          title,
+          subtitle,
+          image_url: imageUrl,
+          preview_url: previewUrl
+        })
+      });
+      const data = await res.json();
+      document.getElementById("watchlist-count-pill").innerText = (data.items || []).length;
+      if (activeTab === "watchlist") await loadWatchlistAndHistory();
+      else await handleRecommend(true);
+    }
+
+    async function loadWatchlistAndHistory() {
+      const [wRes, hRes] = await Promise.all([
+        fetch(`/api/watchlist?profile_id=${encodeURIComponent(currentProfileId)}`),
+        fetch(`/api/mood-history?profile_id=${encodeURIComponent(currentProfileId)}`)
+      ]);
+      const wData = await wRes.json();
+      const hData = await hRes.json();
+      currentWatchlistItems = wData.items || [];
+      document.getElementById("watchlist-count-pill").innerText = currentWatchlistItems.length;
+
+      const wEl = document.getElementById("watchlist-container");
+      if (currentWatchlistItems.length === 0) {
+        wEl.innerHTML = `<div class="text-xs text-slate-500 py-8 text-center">No saved movies or tracks yet. Click the bookmark icon on any recommendation card to save it here.</div>`;
+      } else {
+        wEl.innerHTML = currentWatchlistItems.map(item => `
+          <div class="glass-card rounded-xl p-3 border border-slate-800 flex items-center justify-between gap-3">
+            <div class="flex items-center space-x-3 min-w-0">
+              <img src="${item.image_url}" class="w-11 h-11 rounded-lg object-cover bg-slate-800 shrink-0" alt="">
+              <div class="min-w-0">
+                <span class="text-[10px] uppercase font-bold ${item.item_type === 'movie' ? 'text-pink-400' : 'text-emerald-400'}">${item.item_type}</span>
+                <div class="text-sm font-bold text-white truncate">${item.title}</div>
+                <div class="text-xs text-slate-400 truncate">${item.subtitle}</div>
+              </div>
+            </div>
+            <button onclick="toggleSaveItem('${item.item_type}', '${escapeAttr(item.item_id)}', '${escapeAttr(item.title)}', '${escapeAttr(item.subtitle)}', '', '')" class="text-xs text-rose-400 hover:text-rose-300 px-2 py-1 rounded bg-slate-900 border border-slate-800">Remove</button>
+          </div>
+        `).join("");
+      }
+
+      const hEl = document.getElementById("mood-history-container");
+      const history = hData.history || [];
+      if (history.length === 0) {
+        hEl.innerHTML = `<div class="text-xs text-slate-500 py-8 text-center">No mood queries logged for this profile yet.</div>`;
+      } else {
+        hEl.innerHTML = history.map(h => `
+          <button onclick="replayMood('${escapeAttr(h.mood_text)}')" class="w-full text-left glass-card rounded-xl p-3 border border-slate-800 hover:border-violet-500/50 transition space-y-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold text-violet-300">${h.dominant_emotion}</span>
+              <span class="font-mono text-slate-400">V:${Number(h.valence).toFixed(2)} · E:${Number(h.energy).toFixed(2)}</span>
+            </div>
+            <div class="text-xs text-slate-200 line-clamp-2">"${h.mood_text}"</div>
+            <div class="text-[10px] text-slate-500">${h.trajectory}</div>
+          </button>
+        `).join("");
+      }
+      lucide.createIcons();
+    }
+
+    function replayMood(text) {
+      document.getElementById("mood-input").value = text;
+      switchTab("discover");
+      handleRecommend(false);
+    }
+
+    function exportWatchlistM3U() {
+      window.location.href = `/api/watchlist/export.m3u?profile_id=${encodeURIComponent(currentProfileId)}`;
+    }
+
+    function exportWatchlistJSON() {
+      triggerDownload(`auramatch-watchlist-${currentProfileId}.json`, JSON.stringify(currentWatchlistItems, null, 2), "application/json");
+    }
+
+    function triggerDownload(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    // --- Metrics & 4-Model Held-Out Benchmark Modal ---
     async function loadMetrics() {
       try {
         const res = await fetch("/api/metrics");
-        const data = await res.json();
-        document.getElementById("metric-ndcg").innerText = data.mean_ndcg_at_5;
-        document.getElementById("metric-map").innerText = data.mean_map_at_5;
-        document.getElementById("metric-ild").innerText = data.mean_movie_diversity;
+        metricsDataCache = await res.json();
+        document.getElementById("metric-ndcg").innerText = Number(metricsDataCache.mean_ndcg_at_5).toFixed(3);
+        document.getElementById("metric-map").innerText = Number(metricsDataCache.mean_map_at_5).toFixed(3);
+        document.getElementById("metric-ild").innerText = Number(metricsDataCache.mean_movie_diversity).toFixed(3);
 
-        // Render Chart
-        renderTradeoffChart(data.diversity_vs_accuracy_tradeoff || []);
-      } catch (e) {
-        console.error("Failed to load metrics", e);
-      }
+        const heldout = metricsDataCache.heldout_model_comparison || [];
+        const hybridRow = heldout.find(r => r.model.includes("Hybrid"));
+        if (hybridRow) {
+          document.getElementById("metric-rmse").innerText = Number(hybridRow.rmse).toFixed(3);
+        }
+
+        const tbody = document.getElementById("heldout-table-body");
+        tbody.innerHTML = heldout.map(row => {
+          const isHybrid = row.model.includes("Hybrid");
+          return `
+            <tr class="${isHybrid ? 'bg-violet-950/40 text-white font-semibold' : 'text-slate-300'}">
+              <td class="py-2.5 pr-3 font-sans">${row.model}</td>
+              <td class="py-2.5 px-2 text-right ${isHybrid ? 'text-emerald-400' : ''}">${row.rmse.toFixed(3)}</td>
+              <td class="py-2.5 px-2 text-right">${row.ndcg_at_5.toFixed(3)}</td>
+              <td class="py-2.5 px-2 text-right">${row.map_at_5.toFixed(3)}</td>
+              <td class="py-2.5 px-2 text-right">${row.precision_at_5.toFixed(3)}</td>
+              <td class="py-2.5 px-2 text-right ${isHybrid ? 'text-emerald-400' : ''}">${row.intra_list_diversity.toFixed(3)}</td>
+              <td class="py-2.5 pl-2 text-right ${isHybrid ? 'text-emerald-400' : ''}">${row.catalog_coverage_pct.toFixed(1)}%</td>
+            </tr>
+          `;
+        }).join("");
+      } catch (e) { console.error(e); }
     }
 
     function renderTradeoffChart(curveData) {
       const ctx = document.getElementById("tradeoffChart").getContext("2d");
       if (tradeoffChartInstance) tradeoffChartInstance.destroy();
 
-      const labels = curveData.map(d => `λ = ${d.diversity_weight}`);
-      const ndcgVals = curveData.map(d => d.ndcg_at_5);
-      const ildVals = curveData.map(d => d.intra_list_diversity);
-
       tradeoffChartInstance = new Chart(ctx, {
-        type: 'line',
+        type: "line",
         data: {
-          labels: labels,
+          labels: curveData.map(d => `w = ${d.diversity_weight}`),
           datasets: [
             {
-              label: 'NDCG@5 (Ranking Quality)',
-              data: ndcgVals,
-              borderColor: '#a855f7',
-              backgroundColor: 'rgba(168, 85, 247, 0.1)',
+              label: "NDCG@6 (Ranking Quality)",
+              data: curveData.map(d => d.ndcg_at_5),
+              borderColor: "#a855f7",
+              backgroundColor: "rgba(168, 85, 247, 0.14)",
+              borderWidth: 2.5,
+              pointRadius: 4,
               tension: 0.3,
               fill: true
             },
             {
-              label: 'Intra-List Diversity (ILD)',
-              data: ildVals,
-              borderColor: '#10b981',
-              backgroundColor: 'rgba(16, 185, 129, 0.1)',
+              label: "Intra-List Diversity (ILD)",
+              data: curveData.map(d => d.intra_list_diversity),
+              borderColor: "#10b981",
+              backgroundColor: "rgba(16, 185, 129, 0.14)",
+              borderWidth: 2.5,
+              pointRadius: 4,
               tension: 0.3,
               fill: true
             }
           ]
         },
         options: {
+          animation: false,
           responsive: true,
           maintainAspectRatio: false,
           scales: {
-            y: {
-              min: 0.4,
-              max: 1.0,
-              grid: { color: 'rgba(255, 255, 255, 0.05)' },
-              ticks: { color: '#94a3b8' }
-            },
-            x: {
-              grid: { color: 'rgba(255, 255, 255, 0.05)' },
-              ticks: { color: '#94a3b8' }
-            }
+            y: { min: 0.4, max: 1.05, grid: { color: "rgba(255,255,255,0.06)" }, ticks: { color: "#94a3b8" } },
+            x: { grid: { color: "rgba(255,255,255,0.05)" }, ticks: { color: "#94a3b8" } }
           },
           plugins: {
-            legend: {
-              labels: { color: '#e2e8f0', font: { family: 'Plus Jakarta Sans' } }
-            }
+            legend: { labels: { color: "#e2e8f0" } }
           }
         }
       });
@@ -905,16 +1402,13 @@
 
     function openMetricsModal() {
       document.getElementById("metrics-modal").classList.remove("hidden");
+      if (metricsDataCache) {
+        renderTradeoffChart(metricsDataCache.diversity_vs_accuracy_tradeoff || []);
+      }
     }
-    function closeMetricsModal() {
-      document.getElementById("metrics-modal").classList.add("hidden");
-    }
-    function openInterviewModal() {
-      document.getElementById("interview-modal").classList.remove("hidden");
-    }
-    function closeInterviewModal() {
-      document.getElementById("interview-modal").classList.add("hidden");
-    }
+    function closeMetricsModal() { document.getElementById("metrics-modal").classList.add("hidden"); }
+    function openInterviewModal() { document.getElementById("interview-modal").classList.remove("hidden"); }
+    function closeInterviewModal() { document.getElementById("interview-modal").classList.add("hidden"); }
   </script>
 </body>
 </html>
